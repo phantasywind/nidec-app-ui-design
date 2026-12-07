@@ -25,6 +25,7 @@ import {
   Input,
   LiteEditableGrid,
   LiteRowEditGrid,
+  LookupSearchWindow,
   MatrixCellButton,
   RecordDataGridHeader,
   RecordIdentityCellLayout,
@@ -46,11 +47,17 @@ import {
   TableScrollRegion,
   Tooltip,
   TruncatedText,
+  createLookupAnchor,
   formatCurrency,
   numericColumnClassName,
   type ChangeHistoryEntry,
   type LiteEditableGridColumn,
+  type LiteEditableGridLookupRequest,
+  type LiteEditableGridOption,
   type LiteEditableGridRowHeight,
+  type LiteEditableGridRowTone,
+  type LookupAnchor,
+  type LookupColumn,
 } from '@phantasywind/nidec-app-ui-design';
 
 type LineRow = {
@@ -64,24 +71,56 @@ type LineRow = {
   quantity: string;
   regions: string[];
   price: string;
+  locked: boolean;
+  tone?: LiteEditableGridRowTone;
+  status: 'active' | 'hold';
 };
 
-const CATEGORIES = [
-  { value: 'elec', text: 'Electrical' },
-  { value: 'mech', text: 'Mechanical' },
-  { value: 'ctrl', text: 'Controls' },
-  { value: 'pack', text: 'Packaging' },
+type GridCatalogPart = Readonly<{
+  code: string;
+  name: string;
+  specification: string;
+  supplierId: string;
+  unitPrice: string;
+}>;
+
+const GRID_LOOKUP_ITEMS: readonly GridCatalogPart[] = [
+  { code: 'ITM-0001', name: 'Traction motor module PM-400', specification: '400V · 1.75 m/s · Class F', supplierId: 'S01', unitPrice: '480.00' },
+  { code: 'ITM-0002', name: 'Vector frequency inverter', specification: 'Closed loop · IP54 cabinet', supplierId: 'S02', unitPrice: '315.50' },
+  { code: 'ITM-0003', name: 'Encoder mounting kit + isolation pad', specification: 'Hollow shaft 30mm · EN81', supplierId: 'S03', unitPrice: '124.00' },
+  { code: 'ITM-0004', name: 'Dual-coil brake harness', specification: '110VDC · Silenced armature', supplierId: 'S04', unitPrice: '210.00' },
+  { code: 'ITM-0005', name: 'Bi-directional overspeed governor', specification: '240mm pulley · Remote reset', supplierId: 'S05', unitPrice: '165.00' },
 ];
 
-const SUPPLIERS = [
-  { value: 'S01', text: 'Alder Works' },
-  { value: 'S02', text: 'Birch Supply' },
-  { value: 'S03', text: 'Cedar Parts' },
-  { value: 'S04', text: 'Delta Components' },
-  { value: 'S05', text: 'Elm Industrial' },
+const GRID_LOOKUP_COLUMNS: readonly LookupColumn<GridCatalogPart>[] = [
+  { key: 'code', header: 'Part', width: '7rem', getValue: (p) => p.code },
+  { key: 'name', header: 'Description', width: '14rem', getValue: (p) => p.name },
+  { key: 'specification', header: 'Specification', getValue: (p) => p.specification },
 ];
 
-const REGIONS = [
+const CATEGORIES: readonly LiteEditableGridOption[] = [
+  { value: 'elec', text: 'Electrical', description: 'Drives, motors & power feeds' },
+  { value: 'mech', text: 'Mechanical', description: 'Brackets, frames & couplings' },
+  { value: 'ctrl', text: 'Controls', description: 'Inverters, PLCs & harnesses' },
+  { value: 'pack', text: 'Safety', description: 'Brakes & overspeed hardware' },
+];
+
+const SUPPLIERS: readonly LiteEditableGridOption[] = [
+  { value: 'S01', text: 'Alder Works', description: 'Approved primary electrical vendor' },
+  { value: 'S02', text: 'Birch Supply', description: 'Certified power & inverter partner' },
+  { value: 'S03', text: 'Cedar Parts', description: 'Precision machined components' },
+  { value: 'S04', text: 'Delta Components', description: 'Regional safety subsystem supplier' },
+  { value: 'S05', text: 'Elm Industrial', description: 'Standardized OEM assemblies' },
+];
+
+const SUPPLIERS_BY_CATEGORY: Record<string, readonly LiteEditableGridOption[]> = {
+  elec: [SUPPLIERS[0]!, SUPPLIERS[1]!],
+  ctrl: [SUPPLIERS[1]!, SUPPLIERS[2]!, SUPPLIERS[3]!],
+  mech: [SUPPLIERS[2]!, SUPPLIERS[4]!],
+  pack: [SUPPLIERS[3]!, SUPPLIERS[4]!],
+};
+
+const REGIONS: readonly LiteEditableGridOption[] = [
   { value: 'apac', text: 'APAC' },
   { value: 'emea', text: 'EMEA' },
   { value: 'amer', text: 'Americas' },
@@ -98,40 +137,57 @@ const ITEMS = [
   'Brake coil harness',
 ];
 
+const TONES: readonly (LiteEditableGridRowTone | undefined)[] = [
+  'success',
+  'info',
+  undefined,
+  'warning',
+  undefined,
+  'danger',
+];
+
 function buildLineRows(count: number): LineRow[] {
-  return Array.from({ length: count }, (_, i) => ({
-    id: String(i + 1),
-    section: SECTIONS[i % SECTIONS.length]!,
-    line: String(i + 1),
-    code: `ITM-${String(i + 1).padStart(4, '0')}`,
-    description: ITEMS[i % ITEMS.length]!,
-    category: CATEGORIES[i % CATEGORIES.length]!.value,
-    supplier: SUPPLIERS[(i * 2) % SUPPLIERS.length]!.value,
-    quantity: String((i % 8) + 1),
-    regions: REGIONS.filter((_, idx) => (i + idx) % 2 === 0).map((r) => r.value),
-    price: ((i % 25) * 18.5 + 45).toFixed(2),
-  }));
+  return Array.from({ length: count }, (_, i) => {
+    const category = CATEGORIES[i % CATEGORIES.length]!.value;
+    const catSuppliers = SUPPLIERS_BY_CATEGORY[category] ?? SUPPLIERS;
+    const locked = i === 2 || (i > 5 && i % 7 === 0);
+    return {
+      id: String(i + 1),
+      section: SECTIONS[i % SECTIONS.length]!,
+      line: String(i + 1),
+      code: `ITM-${String((i % 5) + 1).padStart(4, '0')}`,
+      description: ITEMS[i % ITEMS.length]!,
+      category,
+      supplier: catSuppliers[i % catSuppliers.length]!.value,
+      quantity: String((i % 8) + 1),
+      regions: REGIONS.filter((_, idx) => (i + idx) % 2 === 0).map((r) => r.value),
+      price: ((i % 25) * 18.5 + 45).toFixed(2),
+      locked,
+      tone: TONES[i % TONES.length],
+      status: locked ? 'hold' : 'active',
+    };
+  });
 }
 
 const LITE_COLUMNS: readonly LiteEditableGridColumn<LineRow>[] = [
-  { key: 'line', header: 'Line', editor: 'none', width: 84, align: 'end' },
+  { key: 'line', header: 'Line', editor: 'none', width: 72, align: 'end' },
   { key: 'code', header: 'Item code', editor: 'text', width: 112 },
-  { key: 'description', header: 'Description', editor: 'longText', width: 240 },
+  { key: 'description', header: 'Description', editor: 'longText', width: 220 },
   { key: 'category', header: 'Category', editor: 'select', width: 132, options: CATEGORIES },
-  { key: 'supplier', header: 'Supplier', editor: 'combobox', width: 164, options: SUPPLIERS },
+  { key: 'supplier', header: 'Supplier', editor: 'combobox', width: 160, options: SUPPLIERS },
   {
     key: 'quantity',
     header: 'Qty',
     editor: 'number',
-    width: 84,
+    width: 80,
     validate: (v) => (/^\d+$/.test(v) ? undefined : 'Whole number required'),
   },
-  { key: 'regions', header: 'Regions', editor: 'multiselect', width: 180, options: REGIONS },
+  { key: 'regions', header: 'Regions', editor: 'multiselect', width: 170, options: REGIONS },
   {
     key: 'price',
     header: 'Unit price',
     editor: 'number',
-    width: 118,
+    width: 116,
     format: (v) => formatCurrency(v, 'USD'),
     validate: (v) => (/^\d+(\.\d{1,2})?$/.test(v) ? undefined : 'Max 2 decimals'),
   },
@@ -139,7 +195,7 @@ const LITE_COLUMNS: readonly LiteEditableGridColumn<LineRow>[] = [
     key: 'amount',
     header: 'Amount',
     editor: 'none',
-    width: 124,
+    width: 120,
     align: 'end',
     getValue: (r) => {
       const total = Number(r.quantity) * Number(r.price);
@@ -152,67 +208,247 @@ const LITE_COLUMNS: readonly LiteEditableGridColumn<LineRow>[] = [
 export function LiteEditableGridDemo() {
   const [rowHeight, setRowHeight] = useState<'auto' | '32' | '40' | '48'>('auto');
   const [grouped, setGrouped] = useState(true);
-  const [rows, setRows] = useState<LineRow[]>(() => buildLineRows(24));
+  const [editOn, setEditOn] = useState<'click' | 'doubleClick'>('click');
+  const [enterBehavior, setEnterBehavior] = useState<'moveDown' | 'stay'>('moveDown');
+  const [readOnly, setReadOnly] = useState(false);
+  const [selectedRowId, setSelectedRowId] = useState<string | null>(null);
+  const [rows, setRows] = useState<LineRow[]>(() => buildLineRows(18));
   const [edits, setEdits] = useState(0);
+  const [lookupReq, setLookupReq] = useState<LiteEditableGridLookupRequest<LineRow> | null>(null);
+  const [lookupAnchor, setLookupAnchor] = useState<LookupAnchor | null>(null);
+  const [lookupQuery, setLookupQuery] = useState('');
 
   const handleHeightChange = (next: 'auto' | '32' | '40' | '48') => {
     setRowHeight(next);
-    setRows(buildLineRows(next === 'auto' ? 24 : 1000));
+    setRows(buildLineRows(next === 'auto' ? 18 : 1000));
+    setSelectedRowId(null);
     setEdits(0);
   };
 
+  const columns = useMemo<readonly LiteEditableGridColumn<LineRow>[]>(() => [
+    { key: 'line', header: 'Line', editor: 'none', width: 72, align: 'end' },
+    {
+      key: 'code',
+      header: 'Item (lookup)',
+      editor: 'lookup',
+      width: 128,
+      canEdit: (r) => !r.locked,
+      lookupLabel: 'Search catalog item',
+      onLookup: (req) => {
+        setLookupReq(req);
+        setLookupQuery(req.text);
+        setLookupAnchor(createLookupAnchor(req.rect));
+      },
+    },
+    {
+      key: 'description',
+      header: 'Description',
+      editor: 'longText',
+      width: 220,
+      canEdit: (r) => !r.locked,
+    },
+    {
+      key: 'category',
+      header: 'Category',
+      editor: 'select',
+      width: 132,
+      options: CATEGORIES,
+      canEdit: (r) => !r.locked,
+    },
+    {
+      key: 'supplier',
+      header: 'Supplier',
+      editor: 'combobox',
+      width: 164,
+      canEdit: (r) => !r.locked,
+      getOptions: (r) => SUPPLIERS_BY_CATEGORY[r.category] ?? SUPPLIERS,
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      editor: 'none',
+      width: 100,
+      renderCell: (val) => (
+        <ActiveBadge active={val === 'active'} activeLabel="Ready" inactiveLabel="Locked" />
+      ),
+    },
+    {
+      key: 'quantity',
+      header: 'Qty',
+      editor: 'number',
+      width: 78,
+      canEdit: (r) => !r.locked,
+      validate: (v) => (/^\d+$/.test(v) ? undefined : 'Whole number required'),
+    },
+    {
+      key: 'regions',
+      header: 'Regions',
+      editor: 'multiselect',
+      width: 164,
+      options: REGIONS,
+      canEdit: (r) => !r.locked,
+    },
+    {
+      key: 'price',
+      header: 'Unit price',
+      editor: 'number',
+      width: 112,
+      canEdit: (r) => !r.locked,
+      format: (v) => formatCurrency(v, 'USD'),
+      validate: (v) => (/^\d+(\.\d{1,2})?$/.test(v) ? undefined : 'Max 2 decimals'),
+    },
+    {
+      key: 'amount',
+      header: 'Amount',
+      editor: 'none',
+      width: 116,
+      align: 'end',
+      getValue: (r) => {
+        const total = Number(r.quantity) * Number(r.price);
+        return Number.isFinite(total) ? total.toFixed(2) : '';
+      },
+      format: (v) => formatCurrency(v, 'USD'),
+    },
+  ], []);
+
+  const filteredParts = useMemo(() => {
+    const terms = lookupQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (terms.length === 0) return GRID_LOOKUP_ITEMS;
+    return GRID_LOOKUP_ITEMS.filter((p) => {
+      const text = `${p.code} ${p.name} ${p.specification}`.toLowerCase();
+      return terms.every((t) => text.includes(t));
+    });
+  }, [lookupQuery]);
+
   return (
-    <EditableGrid
-      aria-label="Lightweight cell-editable grid"
-      density="compact"
-      status={<Badge appearance="tint" color={edits > 0 ? 'brand' : 'informative'}>{edits} saved cell edits</Badge>}
-      toolbar={
-        <div className="demo-row">
-          <SegmentedControl
-            aria-label="Row height mode"
-            size="small"
-            value={rowHeight}
-            onValueChange={(_, v) => handleHeightChange(v as 'auto' | '32' | '40' | '48')}
-            options={[
-              { value: 'auto', label: 'Auto (24 rows)' },
-              { value: '32', label: '32px (1,000 rows)' },
-              { value: '40', label: '40px' },
-              { value: '48', label: '48px' },
-            ]}
-          />
-          {rowHeight === 'auto' && (
-            <Checkbox
-              label="Group by section"
-              checked={grouped}
-              onChange={(_, d) => setGrouped(Boolean(d.checked))}
+    <div className="demo-stack">
+      <EditableGrid
+        aria-label="Lightweight cell-editable grid"
+        density="compact"
+        status={<Badge appearance="tint" color={edits > 0 ? 'brand' : 'informative'}>{edits} saved cell edits</Badge>}
+        toolbar={
+          <div className="demo-row">
+            <SegmentedControl
+              aria-label="Row height mode"
+              size="small"
+              value={rowHeight}
+              onValueChange={(_, v) => handleHeightChange(v as 'auto' | '32' | '40' | '48')}
+              options={[
+                { value: 'auto', label: 'Auto (18)' },
+                { value: '32', label: '32px (1k)' },
+                { value: '40', label: '40px' },
+                { value: '48', label: '48px' },
+              ]}
             />
-          )}
-          <span className="demo-status-caption">
-            Click, double-click, press Enter/F2, or start typing in a cell. Leaving saves; Esc cancels.
+            <SegmentedControl
+              aria-label="Cell edit activation"
+              size="small"
+              value={editOn}
+              onValueChange={(_, v) => setEditOn(v as 'click' | 'doubleClick')}
+              options={[
+                { value: 'click', label: 'Single-click' },
+                { value: 'doubleClick', label: 'Double-click' },
+              ]}
+            />
+            <SegmentedControl
+              aria-label="Enter commit behavior"
+              size="small"
+              value={enterBehavior}
+              onValueChange={(_, v) => setEnterBehavior(v as 'moveDown' | 'stay')}
+              options={[
+                { value: 'moveDown', label: 'Enter: next row' },
+                { value: 'stay', label: 'Enter: stay' },
+              ]}
+            />
+            {rowHeight === 'auto' && (
+              <Checkbox
+                label="Group by section"
+                checked={grouped}
+                onChange={(_, d) => setGrouped(Boolean(d.checked))}
+              />
+            )}
+            <Checkbox
+              label="Read-only grid"
+              checked={readOnly}
+              onChange={(_, d) => setReadOnly(Boolean(d.checked))}
+            />
+            <Button
+              size="small"
+              disabled={!selectedRowId || readOnly}
+              onClick={() => {
+                if (!selectedRowId) return;
+                setRows((current) => current.filter((row) => row.id !== selectedRowId));
+                setSelectedRowId(null);
+              }}
+            >
+              Delete selected line
+            </Button>
+          </div>
+        }
+        footer={
+          <span>
+            {rows.length.toLocaleString('en-US')} lines · Click <strong>Line</strong> # to select row,{' '}
+            <strong>Item</strong> to open LookupSearchWindow (Row 3 is locked with no lock icons).
           </span>
-        </div>
-      }
-      footer={<span>{rows.length.toLocaleString('en-US')} lines</span>}
-    >
-      <LiteEditableGrid
-        key={`${rowHeight}-${grouped}`}
-        aria-label="Editable line items"
-        columns={LITE_COLUMNS}
-        rows={rows}
-        getRowId={(r) => r.id}
-        rowHeight={rowHeight === 'auto' ? 'auto' : (Number(rowHeight) as LiteEditableGridRowHeight)}
-        height={360}
-        getRowGroup={rowHeight === 'auto' && grouped ? (r) => [r.section] : undefined}
-        onCellChange={({ rowIndex, columnKey, value, values }) => {
-          setRows((current) => {
-            const next = current.slice();
-            next[rowIndex] = { ...current[rowIndex]!, [columnKey]: values ?? value };
-            return next;
-          });
-          setEdits((n) => n + 1);
-        }}
-      />
-    </EditableGrid>
+        }
+      >
+        <LiteEditableGrid
+          key={`${rowHeight}-${grouped}`}
+          aria-label="Editable line items"
+          columns={columns}
+          rows={rows}
+          getRowId={(r) => r.id}
+          rowHeight={rowHeight === 'auto' ? 'auto' : (Number(rowHeight) as LiteEditableGridRowHeight)}
+          height={360}
+          readOnly={readOnly}
+          editOn={editOn}
+          enterBehavior={enterBehavior}
+          getRowTone={(r) => r.tone}
+          rowSelectorColumn="line"
+          selectedRowId={selectedRowId}
+          onSelectedRowChange={setSelectedRowId}
+          getRowGroup={rowHeight === 'auto' && grouped ? (r) => [r.section] : undefined}
+          onCellChange={({ rowId, columnKey, value, values }) => {
+            setRows((current) =>
+              current.map((row) => (row.id === rowId ? { ...row, [columnKey]: values ?? value } : row)),
+            );
+            setEdits((n) => n + 1);
+          }}
+        />
+      </EditableGrid>
+
+      {lookupAnchor && lookupReq && (
+        <LookupSearchWindow<GridCatalogPart>
+          target={lookupAnchor}
+          title={`Select catalog part for line ${lookupReq.row.line}`}
+          searchPlaceholder="Filter by code, name or specification..."
+          columns={GRID_LOOKUP_COLUMNS}
+          items={filteredParts}
+          totalCount={filteredParts.length}
+          selectedKey={lookupReq.row.code}
+          getItemKey={(item) => item.code}
+          initialQuery={lookupReq.text}
+          onQueryChange={setLookupQuery}
+          onSelect={(part) => {
+            const targetId = lookupReq.row.id;
+            setRows((current) =>
+              current.map((row) =>
+                row.id === targetId
+                  ? { ...row, code: part.code, description: part.name, supplier: part.supplierId, price: part.unitPrice }
+                  : row,
+              ),
+            );
+            setEdits((n) => n + 1);
+            setLookupAnchor(null);
+            setLookupReq(null);
+          }}
+          onClose={() => {
+            setLookupAnchor(null);
+            setLookupReq(null);
+          }}
+        />
+      )}
+    </div>
   );
 }
 
@@ -363,38 +599,53 @@ export function EditableGridGroupedDemo() {
 
 export function DataTableDemo() {
   const [selectedCell, setSelectedCell] = useState<string>('REC-201:b');
-  const [eventLog, setEventLog] = useState('Scroll horizontally to verify frozen first column and pinned scrollbar.');
-  const records = [
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({ drives: true, braking: true });
+  const [eventLog, setEventLog] = useState('Scroll horizontally to verify frozen first column and clamped section headers.');
+  const groups = [
     {
-      id: 'REC-201',
-      name: 'High-efficiency permanent magnet traction assembly with integrated encoder',
-      plant: 'Plant 01 — Shanghai',
-      owner: 'A. Lin',
-      amount: 14820.5,
-      active: true,
+      id: 'drives',
+      label: 'Drive assemblies',
+      summary: '2 items · $ 24,170.50',
+      records: [
+        {
+          id: 'REC-201',
+          name: 'High-efficiency permanent magnet traction assembly with integrated encoder',
+          plant: 'Plant 01 — Shanghai',
+          owner: 'A. Lin',
+          amount: 14820.5,
+          active: true,
+        },
+        {
+          id: 'REC-202',
+          name: 'Compact regenerative drive cabinet',
+          plant: 'Plant 03 — Osaka',
+          owner: 'K. Sato',
+          amount: 9350,
+          active: true,
+        },
+      ],
     },
     {
-      id: 'REC-202',
-      name: 'Compact regenerative drive cabinet',
-      plant: 'Plant 03 — Osaka',
-      owner: 'K. Sato',
-      amount: 9350,
-      active: true,
-    },
-    {
-      id: 'REC-203',
-      name: 'Auxiliary brake control unit (legacy frame)',
-      plant: 'Plant 06 — Munich',
-      owner: 'M. Weber',
-      amount: 4120,
-      active: false,
+      id: 'braking',
+      label: 'Control & braking',
+      summary: '1 item · $ 4,120.00',
+      records: [
+        {
+          id: 'REC-203',
+          name: 'Auxiliary brake control unit (legacy frame)',
+          plant: 'Plant 06 — Munich',
+          owner: 'M. Weber',
+          amount: 4120,
+          active: false,
+        },
+      ],
     },
   ];
 
   return (
     <div className="demo-stack">
-      <TableScrollRegion aria-label="Wide record table" pinnedScrollbar maxHeight={260} frozenColumns={1}>
-        <Table aria-label="Wide record table" style={{ minWidth: 920 }}>
+      <TableScrollRegion aria-label="Wide record table" pinnedScrollbar maxHeight={300} frozenColumns={1}>
+        <Table aria-label="Wide record table" style={{ minWidth: 1240 }}>
           <RecordTableHeader>
             <TableRow>
               <TableHeaderCell style={{ minWidth: 140 }}>Record ID</TableHeaderCell>
@@ -408,60 +659,78 @@ export function DataTableDemo() {
             </TableRow>
           </RecordTableHeader>
           <TableBody>
-            {records.map((r) => (
-              <TableRow key={r.id}>
-                <TableCell>
-                  <RecordIdentityCellLayout
-                    primary={
-                      <RecordLink
-                        weight="semibold"
-                        href={`#/${r.id}`}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          setEventLog(`Navigated via RecordLink: ${r.id}`);
-                        }}
-                      >
-                        {r.id}
-                      </RecordLink>
-                    }
-                  />
-                </TableCell>
-                <TableCell style={{ maxWidth: 220 }}>
-                  <TruncatedText>{r.name}</TruncatedText>
-                </TableCell>
-                <TableCell>{r.plant}</TableCell>
-                <TableCell>{r.owner}</TableCell>
-                <TableCell>
-                  <MatrixCellButton
-                    matched={r.active}
-                    selected={selectedCell === `${r.id}:b`}
-                    onClick={() => {
-                      setSelectedCell(`${r.id}:b`);
-                      setEventLog(`Selected MatrixCellButton for ${r.id}`);
-                    }}
-                  >
-                    {r.active ? 'Rule A' : '—'}
-                  </MatrixCellButton>
-                </TableCell>
-                <TableCell className={numericColumnClassName}>{formatCurrency(r.amount, 'USD')}</TableCell>
-                <TableCell>
-                  <RowEndStatus status={<ActiveBadge active={r.active} />}>
-                    <span>v2</span>
-                  </RowEndStatus>
-                </TableCell>
-                <TableCell>
-                  <TableCellActions visible>
-                    <Tooltip content={`Edit ${r.id}`} relationship="description">
-                      <TableActionIconButton
-                        aria-label={`Edit ${r.id}`}
-                        icon={<EditRegular />}
-                        onClick={() => setEventLog(`Row edit action clicked for ${r.id}`)}
-                      />
-                    </Tooltip>
-                  </TableCellActions>
-                </TableCell>
-              </TableRow>
-            ))}
+            {groups.map((group) => {
+              const isOpen = Boolean(expandedGroups[group.id]);
+              return [
+                <GroupedTableSectionRow
+                  key={group.id}
+                  label={group.label}
+                  count={group.records.length}
+                  summary={group.summary}
+                  columnSpan={8}
+                  level={0}
+                  expanded={isOpen}
+                  icon={isOpen ? <ChevronDownRegular /> : <ChevronRightRegular />}
+                  onToggle={() => setExpandedGroups((prev) => ({ ...prev, [group.id]: !isOpen }))}
+                />,
+                ...(isOpen
+                  ? group.records.map((r) => (
+                      <TableRow key={r.id}>
+                        <TableCell>
+                          <RecordIdentityCellLayout
+                            primary={
+                              <RecordLink
+                                weight="semibold"
+                                href={`#/${r.id}`}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  setEventLog(`Navigated via RecordLink: ${r.id}`);
+                                }}
+                              >
+                                {r.id}
+                              </RecordLink>
+                            }
+                          />
+                        </TableCell>
+                        <TableCell style={{ maxWidth: 220 }}>
+                          <TruncatedText>{r.name}</TruncatedText>
+                        </TableCell>
+                        <TableCell>{r.plant}</TableCell>
+                        <TableCell>{r.owner}</TableCell>
+                        <TableCell>
+                          <MatrixCellButton
+                            matched={r.active}
+                            selected={selectedCell === `${r.id}:b`}
+                            onClick={() => {
+                              setSelectedCell(`${r.id}:b`);
+                              setEventLog(`Selected MatrixCellButton for ${r.id}`);
+                            }}
+                          >
+                            {r.active ? 'Rule A' : '—'}
+                          </MatrixCellButton>
+                        </TableCell>
+                        <TableCell className={numericColumnClassName}>{formatCurrency(r.amount, 'USD')}</TableCell>
+                        <TableCell>
+                          <RowEndStatus status={<ActiveBadge active={r.active} />}>
+                            <span>v2</span>
+                          </RowEndStatus>
+                        </TableCell>
+                        <TableCell>
+                          <TableCellActions visible>
+                            <Tooltip content={`Edit ${r.id}`} relationship="description">
+                              <TableActionIconButton
+                                aria-label={`Edit ${r.id}`}
+                                icon={<EditRegular />}
+                                onClick={() => setEventLog(`Row edit action clicked for ${r.id}`)}
+                              />
+                            </Tooltip>
+                          </TableCellActions>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  : []),
+              ];
+            })}
           </TableBody>
         </Table>
       </TableScrollRegion>

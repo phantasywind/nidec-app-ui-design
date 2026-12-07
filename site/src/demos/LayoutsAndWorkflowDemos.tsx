@@ -8,6 +8,10 @@ import {
   TextBulletListLtrRegular,
 } from '@fluentui/react-icons';
 import {
+  Accordion,
+  AccordionHeader,
+  AccordionItem,
+  AccordionPanel,
   ActionableCardGalleryItem,
   Badge,
   Breadcrumb,
@@ -30,6 +34,7 @@ import {
   SearchBox,
   SectionNavigation,
   StageNavigator,
+  StatCard,
   StepStatusIcon,
   Tab,
   TabList,
@@ -50,6 +55,51 @@ import {
   ApplicationNavigationItem,
   ApplicationTopBar,
 } from '@phantasywind/nidec-app-ui-design/layouts';
+
+export function StatCardDemo() {
+  return (
+    <div className="demo-stack">
+      <div className="site-stat-grid">
+        <StatCard
+          tone="brand"
+          value="128"
+          label="Active specifications"
+          description="Synchronized across 3 plants"
+        />
+        <StatCard
+          tone="info"
+          value="14"
+          label="In engineering review"
+          description="Average turnaround 1.8 days"
+        />
+        <StatCard
+          tone="success"
+          value="98.4%"
+          label="Validation pass rate"
+          description="Last 30 days of imports"
+        />
+        <StatCard
+          tone="warning"
+          value="5"
+          label="Pending tolerances"
+          description="Requires manual sign-off"
+        />
+        <StatCard
+          tone="danger"
+          value="2"
+          label="Blocked revisions"
+          description="Missing mandatory safety ID"
+        />
+        <StatCard
+          tone="neutral"
+          value="1,042"
+          label="Archived baselines"
+          description="Read-only historical ledger"
+        />
+      </div>
+    </div>
+  );
+}
 
 export function AppShellDemo() {
   const [navOpen, setNavOpen] = useState(false);
@@ -152,7 +202,7 @@ export function WorkspaceStructureDemo() {
       <PageHeader
         title="Drive Assembly D-240"
         titleAdornment={<Badge appearance="tint" color="success">Released</Badge>}
-        description="PageHeader, SectionNavigation with completion counts, WorkspaceSection, FactList, and Tabs."
+        description="PageHeader, SectionNavigation with completion counts, collapsible WorkspaceSection, FactList, Accordion, and Tabs."
         actions={
           <>
             <Button>Export</Button>
@@ -189,6 +239,34 @@ export function WorkspaceStructureDemo() {
             { label: 'Supersedes', value: '' },
           ]}
         />
+      </WorkspaceSection>
+
+      <WorkspaceSection
+        collapsible
+        defaultExpanded
+        title="Collapsible engineering notes"
+        count={2}
+        description="Use collapsible WorkspaceSection when collapsing an entire workspace card while keeping its header controls visible."
+        actions={<Button size="small">Add note</Button>}
+      >
+        <Accordion collapsible multiple defaultOpenItems={['spec']}>
+          <AccordionItem value="spec">
+            <AccordionHeader>Secondary tolerance notes (governed Accordion)</AccordionHeader>
+            <AccordionPanel>
+              <p className="site-prose">
+                Use Fluent Accordion inside a module or multi-section form when folding individual subsections. Never hide mandatory validation errors by default.
+              </p>
+            </AccordionPanel>
+          </AccordionItem>
+          <AccordionItem value="safety">
+            <AccordionHeader>Packaging &amp; regional notes</AccordionHeader>
+            <AccordionPanel>
+              <p className="site-prose">
+                Crate isolation pads must ship sealed with humidity indicators for maritime transport.
+              </p>
+            </AccordionPanel>
+          </AccordionItem>
+        </Accordion>
       </WorkspaceSection>
 
       <WorkspaceSection title="Peer content views (Tabs)">

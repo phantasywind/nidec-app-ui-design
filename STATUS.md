@@ -1,8 +1,8 @@
 # Project Status — Design System Preview Site & GitHub Pages
 
-Last updated: 2026-11-19
-Target package baseline: `@phantasywind/nidec-app-ui-design@0.3.0`
-Live preview URL (after push & Actions run): `https://phantasywind.github.io/nidec-app-ui-design/`
+Last updated: 2026-12-06
+Target package baseline: `@phantasywind/nidec-app-ui-design@0.4.0` (unreleased GitHub Pages preview; latest published immutable release remains `0.3.0`)
+Live preview URL (deployed from `main` via GitHub Pages): `https://phantasywind.github.io/nidec-app-ui-design/`
 
 ## Milestones
 
@@ -33,5 +33,5 @@ Live preview URL (after push & Actions run): `https://phantasywind.github.io/nid
   - [x] Re-verified full root `npm run verify` (29 test files / 222 tests, 61 source files color-checked, 11 build files boundary-checked), `site/` production build, and headless Chromium across all 34 routes (`1440x900`, `900x900`, `390x844`) including interactive Lookup open, manual mode toggle, double-click select, and `Delete` clear with 0 errors and 0 overflows.
 
 ## Backlog / Follow-up Notes (Out of Current Scope)
-- Update `"This private repository"` wording in `README.md` and bump package version (e.g. `0.4.0`) in the next scheduled package release (keeping `0.3.0` immutable).
-- Push local `Lookup` commits to `origin/main` only after explicit owner authorization (which will automatically redeploy GitHub Pages with `#/components/lookup`).
+- Formal `0.4.0` package publication (`.github/workflows/release.yml`, `v0.4.0` tag, GitHub Packages tarball, GitHub Release, and `docs/releases/0.4.0.md`) remains out of scope until Locke explicitly authorizes a release; `0.3.0` stays the latest published immutable release.
+- Update `"This private repository"` wording in `README.md` when preparing the formal `0.4.0` release PR.

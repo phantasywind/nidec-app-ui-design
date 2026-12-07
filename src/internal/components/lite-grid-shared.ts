@@ -1,13 +1,30 @@
 import { createElement as h } from 'react';
-import type { ComponentPropsWithoutRef, ReactElement } from 'react';
+import type { ComponentPropsWithoutRef, ReactElement, ReactNode } from 'react';
 
 // Types and helpers shared by LiteEditableGrid (cell edit) and LiteRowEditGrid (row edit).
 
 export const DEFAULT_COLUMN_WIDTH = 160;
 
-export type LiteEditableGridEditor = 'text' | 'number' | 'longText' | 'select' | 'combobox' | 'multiselect' | 'none';
+export type LiteEditableGridEditor = 'text' | 'number' | 'longText' | 'select' | 'combobox' | 'multiselect' | 'lookup' | 'none';
 
-export type LiteEditableGridOption = Readonly<{ value: string; text: string }>;
+export type LiteEditableGridOption = Readonly<{
+  value: string;
+  text: string;
+  /** Optional muted secondary line; search queries match both `text` and `description`. */
+  description?: string;
+}>;
+
+/** Payload handed to the host when a lookup cell opens its anchored search window. */
+export type LiteEditableGridLookupRequest<Row> = Readonly<{
+  row: Row;
+  /** Initial typed text when opened via keyboard input. */
+  text: string;
+  /** Bounding rectangle of the cell to anchor `LookupSearchWindow` via `createLookupAnchor`. */
+  rect: DOMRect;
+}>;
+
+/** Neutral left-edge stripe role for `LiteEditableGrid` `getRowTone`. */
+export type LiteEditableGridRowTone = 'success' | 'info' | 'warning' | 'danger';
 
 export type LiteEditableGridColumn<Row> = Readonly<{
   /** Stable column key; also the default property read from each row. */
@@ -17,18 +34,28 @@ export type LiteEditableGridColumn<Row> = Readonly<{
   width?: number;
   /**
    * Dedicated cell editor. Default `text`; `number` is a text editor with a numeric keyboard,
-   * aligned to the end; `none` makes the column read-only.
+   * aligned to the end; `lookup` opens `onLookup` directly on click/type/F4; `none` makes the column read-only.
    */
   editor?: LiteEditableGridEditor;
   align?: 'start' | 'end';
   /** Choices for `select`, `combobox` and `multiselect`. A cell shows the text of the option whose value it holds. */
   options?: readonly LiteEditableGridOption[];
+  /** Per-row choices when available options depend on the row (`select`, `combobox`, `multiselect`). */
+  getOptions?: (row: Row) => readonly LiteEditableGridOption[];
+  /** Per-row editability gate; returning `false` renders the cell read-only for that row. */
+  canEdit?: (row: Row) => boolean;
+  /** Custom display renderer for read-only cells (for example a status `Badge`); copy and tooltips keep plain text. */
+  renderCell?: (value: string, row: Row) => ReactNode;
   /** `multiselect` only: tags shown in a cell before the rest collapse into a count tag. Default 2. */
   maxVisibleTags?: number;
   /** `multiselect` only: accessible name of a tag's remove button. Default `Remove <text>`. */
   formatRemoveLabel?: (text: string) => string;
   /** `combobox` only: accept typed text that matches no option. Default true. */
   freeform?: boolean;
+  /** Opens a consumer-owned lookup window beside the cell (for `lookup` or `combobox` columns). */
+  onLookup?: (request: LiteEditableGridLookupRequest<Row>) => void;
+  /** Accessible name of the lookup affordance. Default `Search <header>`. */
+  lookupLabel?: string;
   /**
    * Reads the cell value. Default `String(row[key] ?? '')`; for `multiselect`
    * an array value is joined with commas, so option values must not contain one.
@@ -79,6 +106,8 @@ export type LiteGridCommonProps<Row> = Omit<ComponentPropsWithoutRef<'div'>,
   overscan?: number;
   /** Called when the active row changes, or focus leaves the rows; the row then carries a brand edge. */
   onActiveRowChange?: (rowId: string | undefined) => void;
+  /** Where focus moves after saving with Enter: `'moveDown'` (default) or `'stay'` on the current row. */
+  enterBehavior?: 'moveDown' | 'stay';
 };
 
 export type Section = LiteEditableGridGroup & { count: number };
@@ -165,10 +194,18 @@ export type PreparedColumn<Row> = LiteEditableGridColumn<Row> & Readonly<{
   textByValue: ReadonlyMap<string, string> | undefined;
 }>;
 
-/** Options whose text contains the query, case-insensitively; an empty query keeps all. */
+/** Options matching every space-separated search word across `text` and `description`, case-insensitively. */
 export function filterLiteGridOptions(options: readonly LiteEditableGridOption[], query: string) {
-  const needle = query.trim().toLocaleLowerCase();
-  return needle ? options.filter(option => option.text.toLocaleLowerCase().includes(needle)) : options;
+  const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return options;
+  return options.filter(option => {
+    const haystack = `${option.text} ${option.description ?? ''}`.toLocaleLowerCase();
+    return terms.every(term => haystack.includes(term));
+  });
+}
+
+export function resolveColumnOptions<Row>(column: PreparedColumn<Row>, row: Row): readonly LiteEditableGridOption[] {
+  return column.getOptions ? column.getOptions(row) : (column.options ?? []);
 }
 
 export function readValue<Row>(column: LiteEditableGridColumn<Row>, row: Row) {
@@ -189,13 +226,19 @@ export function splitLiteGridValues(value: string, options: readonly LiteEditabl
 const removeLabel = <Row>(column: LiteEditableGridColumn<Row>, text: string) =>
   column.formatRemoveLabel ? column.formatRemoveLabel(text) : `Remove ${text}`;
 
-/** Plain-span tags with a leading remove mark; a count tag stands for the rest. */
-export function renderTags<Row>(column: PreparedColumn<Row>, values: readonly string[], limit: number) {
+/** Plain-span tags with an optional leading remove mark; a count tag stands for the rest. */
+export function renderTags<Row>(
+  column: PreparedColumn<Row>,
+  values: readonly string[],
+  limit: number,
+  rowOptions?: readonly LiteEditableGridOption[],
+  readOnly = false,
+) {
   const shown = values.slice(0, limit);
   const tags: ReactElement[] = shown.map(item => {
-    const text = displayText(column, item);
+    const text = rowOptions?.find(option => option.value === item)?.text ?? displayText(column, item);
     return h('span', { className: 'nidec-ui-lite-grid__tag', key: item },
-      h('span', {
+      readOnly ? null : h('span', {
         'aria-label': removeLabel(column, text),
         className: 'nidec-ui-lite-grid__tag-remove',
         'data-remove': item,
@@ -213,9 +256,18 @@ export function displayText<Row>(column: PreparedColumn<Row>, value: string) {
   return column.textByValue?.get(value) ?? value;
 }
 
+export function displayTextForRow<Row>(column: PreparedColumn<Row>, value: string, row: Row): string {
+  if (column.getOptions) {
+    return column.getOptions(row).find(option => option.value === value)?.text ?? value;
+  }
+  return displayText(column, value);
+}
+
 /** Text of a cell at rest: option text for list editors, otherwise the column's `format` when it has one. */
 export function restingText<Row>(column: PreparedColumn<Row>, value: string, row: Row) {
-  return column.format && !column.options ? column.format(value, row) : displayText(column, value);
+  return (column.options || column.getOptions)
+    ? displayTextForRow(column, value, row)
+    : column.format ? column.format(value, row) : value;
 }
 
 /** Column metrics and option lookups, checked once per `columns` array. */
@@ -227,8 +279,14 @@ export function prepareLiteGridColumns<Row>(columns: readonly LiteEditableGridCo
   return columns.map((column, index): PreparedColumn<Row> => {
     const px = column.width ?? DEFAULT_COLUMN_WIDTH;
     const kind = column.editor ?? 'text';
-    if ((kind === 'select' || kind === 'combobox' || kind === 'multiselect') && !column.options) {
+    if ((kind === 'select' || kind === 'multiselect') && !column.options && !column.getOptions) {
       throw new Error(`LiteEditableGrid column "${column.key}" needs options for its ${kind} editor.`);
+    }
+    if (kind === 'combobox' && !column.options && !column.getOptions && !column.onLookup) {
+      throw new Error(`LiteEditableGrid column "${column.key}" needs options for its ${kind} editor.`);
+    }
+    if (kind === 'lookup' && !column.onLookup) {
+      throw new Error(`LiteEditableGrid column "${column.key}" needs onLookup for its lookup editor.`);
     }
     if (kind === 'multiselect' && column.options?.some(option => option.value.includes(','))) {
       throw new Error(`LiteEditableGrid multiselect column "${column.key}" option values must not contain a comma.`);
@@ -249,4 +307,4 @@ export function prepareLiteGridColumns<Row>(columns: readonly LiteEditableGridCo
 
 /** Editors that take typed text straight into the cell. */
 export const isTypedEditor = (kind: LiteEditableGridEditor | undefined) =>
-  kind === 'text' || kind === 'number' || kind === 'longText' || kind === 'combobox';
+  kind === 'text' || kind === 'number' || kind === 'longText' || kind === 'combobox' || kind === 'lookup';

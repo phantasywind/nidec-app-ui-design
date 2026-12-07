@@ -70,7 +70,8 @@ Field 支持提示、必填与校验反馈；原生 readonly 仅用于支持该�
 | ToolbarButton、ToolbarDivider、ToolbarGroup | 工具栏、搜索与分页；动作按任务组合，不插入字段业务状态。 |
 | Nav、NavItem、NavCategory、NavCategoryItem、NavSubItem、NavSubItemGroup、NavDrawer、NavDrawerHeader、NavDrawerBody、NavDrawerFooter、NavDivider、AppItem、AppItemStatic、Hamburger | 应用框架与导航；底层 Fluent 组合能力。普通页面优先 ApplicationNavigation，避免重复实现导航皮肤。 |
 | Tree、TreeItem、TreeItemLayout | 应用框架与导航；真实父子资源层级使用 Tree，普通并列页面不用 Tree。 |
-| Accordion、AccordionItem、AccordionHeader、AccordionPanel | 模块与分栏布局；次要详情的展开折叠；必填内容和关键错误不可默认藏起。 |
+| Accordion、AccordionItem、AccordionHeader、AccordionPanel | 模块与分栏布局；次要详情与分组表单内部的展开折叠；必填内容和关键错误不可默认藏起；与 `WorkspaceSection collapsible`（整模块级折叠，保留模块操作与头控件可见）互补。 |
+| StatCard (`tone`, `value`, `label`, `description`) | 模块与分栏布局 / Overview; single-metric KPI tile using tabular numerals and neutral/semantic accent bar (`brand`, `info`, `success`, `warning`, `danger`, `neutral`); avoid encoding multi-series charts inside `StatCard`. |
 | Avatar、AvatarGroup、AvatarGroupItem、AvatarGroupPopover、Persona | Collection List；人员身份、协作者摘要，不将头像颜色当业务状态。 |
 | NidecProvider、nidecLightTheme | 所有页面前置；显式主题与样式导入，见接入指南。 |
 | ProcessStageIndicator | 已弃用兼容出口；新实现选择 StageNavigator 或 BusinessProcessFlow。 |

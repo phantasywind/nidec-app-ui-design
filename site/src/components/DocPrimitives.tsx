@@ -68,7 +68,7 @@ export function ImportBar({
     <div className="site-import-bar" aria-label="Package import">
       <code className="site-import-bar__code">{statement}</code>
       <div className="demo-row">
-        <Badge appearance="tint" color={subpath ? 'informative' : 'brand'}>
+        <Badge appearance="outline" color={subpath ? 'informative' : 'brand'}>
           {subpath || 'root entry'}
         </Badge>
         <CopyButton text={statement} label="Copy import" />

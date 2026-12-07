@@ -176,7 +176,7 @@ if (distFiles.length > 0) {
     'RecordIdentityCellLayout', 'RecordTableHeader', 'RecordDataGridHeader', 'TableActionIconButton',
     'EditableGrid', 'EditableGridRowActionGroup', 'LiteEditableGrid', 'LiteRowEditGrid', 'GroupedTableSectionRow',
     'RecordSelectionRegion', 'RecordSelectionDataGrid', 'RecordSelectionDataGridRow', 'SegmentedControl', 'InlineModeTabs', 'ViewModeToggle',
-    'PageHeader', 'RecordManagementWorkspace', 'WorkspaceSection', 'WorkspaceStack',
+    'PageHeader', 'RecordManagementWorkspace', 'WorkspaceSection', 'WorkspaceStack', 'StatCard',
     'SingleSelectDropdown', 'Lookup', 'LookupSearchWindow', 'createLookupAnchor', 'Pagination', 'FactList', 'FormDrawer', 'SectionNavigation', 'StepStatusIcon', 'TableScrollRegion',
     'numericColumnClassName', 'TruncatedText', 'MatrixCellButton', 'RecordLink', 'CountBadge', 'ActiveBadge', 'RowEndStatus', 'EmptyState',
     'MoreActionsMenu', 'BusinessNumberInput', 'formatCurrency', 'FormGrid', 'FormGridItem', 'ChangeHistoryTable',

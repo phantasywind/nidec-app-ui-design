@@ -4,6 +4,7 @@ import {
   ColorRegular,
   CubeRegular,
   DocumentToolboxRegular,
+  GridRegular,
   HomeRegular,
   LayoutRowTwoRegular,
   NavigationRegular,
@@ -35,13 +36,14 @@ import {
   type ExampleSpecPage,
   type NavGroupId,
 } from './data/catalog';
-import { PACKAGE_NAME, PACKAGE_VERSION, REPO_URL } from './data/metadata';
+import { IS_UNRELEASED_PREVIEW, PACKAGE_NAME, PACKAGE_VERSION, PUBLISHED_VERSION, REPO_URL } from './data/metadata';
 import {
   GuidelinesSection,
   ImportBar,
   Playground,
   PropsSection,
 } from './components/DocPrimitives';
+import { ComponentsGalleryPage } from './pages/ComponentsGalleryPage';
 import {
   ArchetypesPage,
   InstallUsagePage,
@@ -60,6 +62,7 @@ function iconForGroup(group: NavGroupId, route: string) {
   if (route === '') return <HomeRegular />;
   if (route === 'install') return <BookRegular />;
   if (route === 'tokens') return <ColorRegular />;
+  if (route === 'components') return <GridRegular />;
   if (route === 'archetypes') return <LayoutRowTwoRegular />;
   if (group === 'Tables & Grids') return <TableRegular />;
   if (group === 'Workspace Examples') return <DocumentToolboxRegular />;
@@ -180,6 +183,7 @@ export function App() {
     if (route === '') return <OverviewPage onNavigate={navigate} />;
     if (route === 'install') return <InstallUsagePage />;
     if (route === 'tokens') return <TokensPage />;
+    if (route === 'components') return <ComponentsGalleryPage onNavigate={navigate} />;
     if (route === 'archetypes') return <ArchetypesPage onNavigate={navigate} />;
     if (componentSpec) return <ComponentPageView key={componentSpec.route} spec={componentSpec} />;
     if (exampleSpec) return <ExamplePageView key={exampleSpec.route} spec={exampleSpec} />;
@@ -191,12 +195,7 @@ export function App() {
       aria-label="Design system sections"
       footer={
         <div className="site-nav-footer">
-          <div className="site-nav-footer__row">
-            <strong>{PACKAGE_NAME.split('/')[1]}</strong>
-            <Badge appearance="tint" color="brand">
-              v{PACKAGE_VERSION}
-            </Badge>
-          </div>
+          <span className="site-nav-footer__name">{PACKAGE_NAME.split('/')[1]}</span>
           <Link inline href={REPO_URL} target="_blank" rel="noreferrer">
             GitHub repository
           </Link>
@@ -283,6 +282,7 @@ export function App() {
               <div className="site-topbar-utilities">
                 <Badge appearance="tint" color="brand">
                   v{PACKAGE_VERSION}
+                  {IS_UNRELEASED_PREVIEW ? ' preview' : ''}
                 </Badge>
                 <Link
                   inline
@@ -297,9 +297,10 @@ export function App() {
                 <Link
                   inline
                   className="site-topbar-release"
-                  href={`${REPO_URL}/releases/tag/v${PACKAGE_VERSION}`}
+                  href={`${REPO_URL}/releases/tag/v${PUBLISHED_VERSION}`}
                   target="_blank"
                   rel="noreferrer"
+                  title={`Latest published GitHub Release v${PUBLISHED_VERSION}`}
                 >
                   Release
                 </Link>

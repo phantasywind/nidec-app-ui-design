@@ -243,6 +243,7 @@ export function DatePickerDemo() {
 export function NumbersDemo() {
   const [weight, setWeight] = useState<number | null>(1240.5);
   const [amount, setAmount] = useState<number | null>(18450);
+  const [requiredQty, setRequiredQty] = useState<number>(10);
   const [currency, setCurrency] = useState('USD');
   const [invalidNum, setInvalidNum] = useState<BusinessNumberInvalidInput | null>(null);
   const [quantity, setQuantity] = useState(4);
@@ -264,6 +265,7 @@ export function NumbersDemo() {
           }
         >
           <BusinessNumberInput
+            aria-label="Rated weight"
             value={weight}
             onValueChange={(v) => {
               setInvalidNum(null);
@@ -279,11 +281,34 @@ export function NumbersDemo() {
 
         <Field label="Unit amount (formatCurrency preview)">
           <BusinessNumberInput
+            aria-label="Unit amount"
             value={amount}
             onValueChange={setAmount}
             decimals={2}
             fixedDecimals
           />
+        </Field>
+
+        <Field
+          label="Required quantity (non-null state)"
+          hint="Clear the field while focused: stays empty as you type even when parent ignores null, then restores on blur."
+        >
+          <div className="demo-row">
+            <BusinessNumberInput
+              aria-label="Required quantity"
+              value={requiredQty}
+              onValueChange={(v) => {
+                if (v !== null) setRequiredQty(v);
+              }}
+              decimals={0}
+              min={1}
+              style={{ width: '9rem' }}
+            />
+            <Button size="small" onClick={() => setRequiredQty(10)}>
+              Reset to 10
+            </Button>
+            <span className="demo-status-caption">State: {requiredQty}</span>
+          </div>
         </Field>
 
         <Field label="Small integer step (SpinButton)">

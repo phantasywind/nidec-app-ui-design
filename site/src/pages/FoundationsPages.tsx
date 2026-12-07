@@ -10,6 +10,7 @@ import {
   PageHeader,
   RecordTableHeader,
   SegmentedControl,
+  StatCard,
   Table,
   TableBody,
   TableCell,
@@ -25,8 +26,10 @@ import {
   CONTRAST_CHECKS,
   DATE_PICKER_VERSION,
   FLUENT_VERSION,
+  IS_UNRELEASED_PREVIEW,
   PACKAGE_NAME,
   PACKAGE_VERSION,
+  PUBLISHED_VERSION,
   REACT_PEER_RANGE,
   RADIUS_TOKENS,
   REPO_URL,
@@ -39,8 +42,8 @@ import {
 const NPMRC_SNIPPET = `@phantasywind:registry=https://npm.pkg.github.com
 save-exact=true`;
 
-const INSTALL_SNIPPET = `# Core package and exact Fluent peer
-npm install --save-exact ${PACKAGE_NAME}@${PACKAGE_VERSION} @fluentui/react-components@${FLUENT_VERSION}
+const INSTALL_SNIPPET = `# Core package and exact Fluent peer (latest published release)
+npm install --save-exact ${PACKAGE_NAME}@${PUBLISHED_VERSION} @fluentui/react-components@${FLUENT_VERSION}
 
 # Add only when consuming ${PACKAGE_NAME}/date-picker
 npm install --save-exact @fluentui/react-datepicker-compat@${DATE_PICKER_VERSION}`;
@@ -106,63 +109,124 @@ const WIDTH_CSS_SNIPPET = `/* Application-owned layout containers (do not overri
   .form-columns { grid-template-columns: minmax(0, 1fr); }
 }`;
 
+const COVER_DOT_XS = [176, 192, 208, 224, 240, 256, 272, 288, 304] as const;
+const COVER_DOT_YS = [16, 32, 48, 64, 80, 96] as const;
+
+function DesignSystemCover() {
+  return (
+    <div className="site-cover">
+      <svg
+        className="site-cover__svg"
+        viewBox="0 0 960 300"
+        role="img"
+        aria-label="Nidec Engineering Design System"
+      >
+        <rect className="site-cover__bs" x="0" y="-8" width="316" height="112" rx="6" />
+        <rect className="site-cover__br" x="320" y="-8" width="196" height="112" rx="6" />
+        <rect className="site-cover__ink" x="520" y="-8" width="116" height="112" rx="6" />
+        <rect className="site-cover__soft" x="640" y="-8" width="156" height="112" rx="6" />
+        <rect className="site-cover__info" x="800" y="-8" width="60" height="112" rx="6" />
+        <rect className="site-cover__br" x="864" y="-8" width="96" height="112" rx="6" />
+        {COVER_DOT_XS.flatMap((cx) =>
+          COVER_DOT_YS.map((cy) => (
+            <circle className="site-cover__dot" key={`${cx}-${cy}`} cx={cx} cy={cy} r={2} />
+          )),
+        )}
+        <text className="site-cover__name" x="40" y="172">
+          Nidec Engineering
+        </text>
+        <text className="site-cover__name" x="40" y="226">
+          Design System
+        </text>
+        <text className="site-cover__tag" x="40" y="262">
+          Shared Fluent UI foundations for Nidec applications · Package v{PACKAGE_VERSION}
+          {IS_UNRELEASED_PREVIEW ? ' (Preview)' : ''}
+        </text>
+      </svg>
+    </div>
+  );
+}
+
 export function OverviewPage({ onNavigate }: { onNavigate: (route: string) => void }) {
   return (
     <div className="site-page">
-      <PageHeader
-        eyebrow="Shared Engineering UI Foundation"
-        title="Nidec Engineering Design System"
-        titleAdornment={
-          <Badge appearance="tint" color="brand">
-            v{PACKAGE_VERSION}
-          </Badge>
-        }
-        description="Versioned tokens, governed Fluent UI React components, page layouts, and interactive specifications so every Nidec application ships with one consistent interface."
-        actions={
-          <div className="demo-row">
-            <Button onClick={() => onNavigate('tokens')}>Browse tokens</Button>
-            <Button appearance="primary" onClick={() => onNavigate('install')}>
-              Install &amp; usage guide
-            </Button>
-          </div>
-        }
-      />
+      <DesignSystemCover />
 
-      <div className="site-card-grid">
-        <div className="site-metric-card">
-          <span className="site-metric-card__value">v{PACKAGE_VERSION}</span>
-          <span className="site-metric-card__label">Immutable npm package</span>
-          <span className="site-metric-card__desc">
-            Published via GitHub Packages with matching GitHub Release tarball and SHA-256 verification.
-          </span>
-        </div>
-        <div className="site-metric-card">
-          <span className="site-metric-card__value">3 entries</span>
-          <span className="site-metric-card__label">Explicit public surface</span>
-          <span className="site-metric-card__desc">
-            Root components (<code className="site-inline-code">.</code>), page layouts (<code className="site-inline-code">/layouts</code>), and isolated date picker (<code className="site-inline-code">/date-picker</code>).
-          </span>
-        </div>
-        <div className="site-metric-card">
-          <span className="site-metric-card__value">17 roles</span>
-          <span className="site-metric-card__label">ADR-0006 light palette</span>
-          <span className="site-metric-card__desc">
-            Single governed light theme with automated WCAG contrast verification. Dark mode is out of scope.
-          </span>
-        </div>
-        <div className="site-metric-card">
-          <span className="site-metric-card__value">Fluent {FLUENT_VERSION}</span>
-          <span className="site-metric-card__label">Pinned peer foundation</span>
-          <span className="site-metric-card__desc">
-            React {REACT_PEER_RANGE} and exact Fluent v9 peer contract prevent duplicate runtime instances.
-          </span>
-        </div>
+      <div className="demo-row">
+        <Button appearance="primary" onClick={() => onNavigate('components')}>
+          Explore components
+        </Button>
+        <Button onClick={() => onNavigate('tokens')}>Design tokens</Button>
+        <Button onClick={() => onNavigate('install')}>Install &amp; usage guide</Button>
       </div>
+
+      <div className="site-stat-grid">
+        <StatCard
+          tone="brand"
+          value={`v${PACKAGE_VERSION}`}
+          label={IS_UNRELEASED_PREVIEW ? 'Preview version' : 'Immutable npm package'}
+          description={
+            IS_UNRELEASED_PREVIEW
+              ? `Unreleased preview; latest published pin is v${PUBLISHED_VERSION}.`
+              : 'GitHub Packages + Release tarball SHA-256.'
+          }
+        />
+        <StatCard
+          tone="info"
+          value="3 entries"
+          label="Explicit public surface"
+          description="Root (.), /layouts, and /date-picker."
+        />
+        <StatCard
+          tone="success"
+          value="17 roles"
+          label="ADR-0006 light palette"
+          description="WCAG verified; light theme only."
+        />
+        <StatCard
+          tone="neutral"
+          value={`Fluent ${FLUENT_VERSION}`}
+          label="Pinned peer foundation"
+          description={`React ${REACT_PEER_RANGE} single runtime contract.`}
+        />
+      </div>
+
+      <section className="site-sheet">
+        <div className="site-sheet__header">
+          <div>
+            <h2 className="site-sheet__title">Content &amp; visual foundations</h2>
+            <p className="site-sheet__desc">
+              Calm engineering surfaces governed strictly by shared light-theme tokens and Fluent UI controls.
+            </p>
+          </div>
+        </div>
+        <div className="site-sheet__two-col">
+          <div>
+            <h3 className="site-sheet__subhead">Content fundamentals</h3>
+            <ul className="site-bullet-list">
+              <li>Write interface copy in English using concise sentence case (&ldquo;Change type&rdquo;, &ldquo;Edit details&rdquo;).</li>
+              <li>Label buttons with short text-only verbs; reserve Links for navigation targets.</li>
+              <li>Use three button types only: primary to advance, attention (amber) to rework/return, secondary for everything else.</li>
+              <li>Keep hints, required marks, and validation errors inline inside Field — never hide key errors solely inside Tooltips.</li>
+              <li>Give every icon-only control a matching accessible label and Tooltip.</li>
+            </ul>
+          </div>
+          <div>
+            <h3 className="site-sheet__subhead">Visual &amp; migration foundations</h3>
+            <ul className="site-bullet-list">
+              <li><strong>Light theme only:</strong> Page canvas (<code className="site-inline-code">canvas</code>) carries white modules (<code className="site-inline-code">surface</code>) with one border — never nest bordered cards or shadows.</li>
+              <li><strong>Green restraint:</strong> Fill primary commands with <code className="site-inline-code">brand-strong</code>; hover states stay neutral grey.</li>
+              <li><strong>Fluent typography &amp; sizing:</strong> Inherit Fluent font stacks and per-control height variants; never force one height across all inputs.</li>
+              <li><strong>Zero mixed skins:</strong> Remove legacy CSS rules, pseudo-elements, and native bold overrides from migrated regions.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
 
       <WorkspaceStack>
         <WorkspaceSection
           title="Start here"
-          description="Use this dictionary to install the exact shared package, verify visual tokens, choose the right page archetype, and inspect live component behavior."
+          description="Follow this adoption path to install the exact shared package, verify visual tokens, inspect components, and validate full page archetypes."
         >
           <div className="site-card-grid">
             <a
@@ -193,7 +257,7 @@ export function OverviewPage({ onNavigate }: { onNavigate: (route: string) => vo
               <div>
                 <h3 className="site-quick-link-card__title">2. Design Tokens</h3>
                 <p className="site-quick-link-card__desc">
-                  Inspect all governed light-theme color roles, contrast ratios, Fluent typography roles, spacing, and radii.
+                  Inspect all 17 light-theme color roles, typography specimens, spacing rhythm, and radii.
                 </p>
               </div>
               <span className="site-quick-link-card__cta">Inspect tokens →</span>
@@ -201,19 +265,19 @@ export function OverviewPage({ onNavigate }: { onNavigate: (route: string) => vo
 
             <a
               className="site-quick-link-card"
-              href="#/components/button"
+              href="#/components"
               onClick={(e) => {
                 e.preventDefault();
-                onNavigate('components/button');
+                onNavigate('components');
               }}
             >
               <div>
-                <h3 className="site-quick-link-card__title">3. Component Dictionary</h3>
+                <h3 className="site-quick-link-card__title">3. Components Gallery</h3>
                 <p className="site-quick-link-card__desc">
-                  Test live buttons, forms, drawers, editable grids, and process flows with Props tables and Do/Don&apos;t rules.
+                  Browse live visual specimens across actions, forms, editable grids, KPI cards, and workflows.
                 </p>
               </div>
-              <span className="site-quick-link-card__cta">Explore components →</span>
+              <span className="site-quick-link-card__cta">Open gallery →</span>
             </a>
 
             <a
@@ -236,33 +300,42 @@ export function OverviewPage({ onNavigate }: { onNavigate: (route: string) => vo
         </WorkspaceSection>
 
         <WorkspaceSection
-          title={`What's new in ${PACKAGE_VERSION}`}
-          description="Key capabilities and breaking changes introduced in version 0.3.0 relative to 0.2.0."
+          title={`What's new in v${PACKAGE_VERSION}${IS_UNRELEASED_PREVIEW ? ' (unreleased preview)' : ''}`}
+          description={
+            IS_UNRELEASED_PREVIEW
+              ? `Shared Lookup, StatCard, workspace W1–W6, and grid E1–E11 capabilities previewed ahead of publication (latest published pin: v${PUBLISHED_VERSION}).`
+              : `Latest governed component enhancements prepared in v${PUBLISHED_VERSION}.`
+          }
         >
           <div className="demo-stack">
             <MessageBar intent="info">
               <MessageBarBody>
-                <MessageBarTitle>Breaking changes in {PACKAGE_VERSION}</MessageBarTitle>
+                <MessageBarTitle>
+                  {IS_UNRELEASED_PREVIEW
+                    ? `v${PACKAGE_VERSION} unreleased preview (Lookup, StatCard, W1–W6, E1–E11)`
+                    : `${PUBLISHED_VERSION} baseline & recent workspace improvements`}
+                </MessageBarTitle>
                 <code className="site-inline-code">Button</code> accepts only <code className="site-inline-code">primary</code>,{' '}
-                <code className="site-inline-code">attention</code> (amber), and <code className="site-inline-code">secondary</code>;{' '}
-                <code className="site-inline-code">ToggleButton</code>, <code className="site-inline-code">MenuButton</code>, and{' '}
-                <code className="site-inline-code">SplitButton</code> are removed. <code className="site-inline-code">LiteEditableGrid</code>{' '}
-                now defaults <code className="site-inline-code">rowHeight</code> to <code className="site-inline-code">&apos;auto&apos;</code>{' '}
-                (pass <code className="site-inline-code">32</code>/<code className="site-inline-code">40</code>/<code className="site-inline-code">48</code> for virtual scrolling).
+                <code className="site-inline-code">attention</code> (amber), and <code className="site-inline-code">secondary</code>.{' '}
+                <code className="site-inline-code">LiteEditableGrid</code> supports cell governance (<code className="site-inline-code">readOnly</code>,{' '}
+                <code className="site-inline-code">canEdit</code>, <code className="site-inline-code">getOptions</code>,{' '}
+                <code className="site-inline-code">renderCell</code>, <code className="site-inline-code">editOn</code>,{' '}
+                <code className="site-inline-code">enterBehavior</code>, <code className="site-inline-code">onLookup</code>,{' '}
+                <code className="site-inline-code">getRowTone</code>, and <code className="site-inline-code">rowSelectorColumn</code>).
               </MessageBarBody>
             </MessageBar>
             <FactList
               facts={[
-                { label: 'Three button types', value: 'primary, attention (amber #e08a00), and secondary (default) with disabledReason support' },
-                { label: 'Two lightweight editable grids', value: 'LiteEditableGrid (cell edit + optional groups) and LiteRowEditGrid (row edit + virtual scrolling)' },
-                { label: 'Form & record helpers', value: 'FormGrid, BusinessNumberInput, formatCurrency, ChangeHistoryTable, UnsavedChangesProvider, StickySaveBar' },
-                { label: 'Table viewport & patterns', value: 'TableScrollRegion (pinnedScrollbar, maxHeight, frozenColumns), TruncatedText, MatrixCellButton, RecordLink, EmptyState, MoreActionsMenu' },
-                { label: 'Rollback baseline', value: '0.2.0 remains an immutable published release' },
+                { label: 'KPI summary tiles', value: 'New StatCard component with 6 semantic left-edge tones and tabular numerals' },
+                { label: 'Section & inline disclosures', value: 'WorkspaceSection collapsible support plus governed Fluent Accordion styles' },
+                { label: 'Input & layout hardening', value: 'BusinessNumberInput preserves empty focus drafts; 900px header stacking; minmax(0, 1fr) grid tracks' },
+                { label: 'Frozen grouped headers', value: 'TableScrollRegion frozenColumns clamps GroupedTableSectionRow buttons to 100cqi' },
+                { label: 'Graceful structural checks', value: 'SegmentedControl and stage indicators warn cleanly on degraded configs' },
                 {
-                  label: 'Release archive & docs',
+                  label: 'Latest published release',
                   value: (
-                    <Link inline href={`${REPO_URL}/releases/tag/v${PACKAGE_VERSION}`} target="_blank" rel="noreferrer">
-                      GitHub Release v{PACKAGE_VERSION}
+                    <Link inline href={`${REPO_URL}/releases/tag/v${PUBLISHED_VERSION}`} target="_blank" rel="noreferrer">
+                      GitHub Release v{PUBLISHED_VERSION}
                     </Link>
                   ),
                 },
@@ -317,13 +390,27 @@ export function InstallUsagePage() {
         title="Install & Usage Guide"
         titleAdornment={
           <Badge appearance="tint" color="brand">
-            {PACKAGE_NAME}@{PACKAGE_VERSION}
+            {PACKAGE_NAME}@{PUBLISHED_VERSION}
           </Badge>
         }
         description="Standardized instructions for downloading, configuring, initializing, and upgrading the shared Nidec Design System package across all adopting applications."
       />
 
       <WorkspaceStack>
+        {IS_UNRELEASED_PREVIEW ? (
+          <MessageBar intent="info">
+            <MessageBarBody>
+              <MessageBarTitle>
+                Site previews unreleased v{PACKAGE_VERSION} — install published v{PUBLISHED_VERSION}
+              </MessageBarTitle>
+              This documentation site previews upcoming v{PACKAGE_VERSION} capabilities (<code className="site-inline-code">Lookup</code>,{' '}
+              <code className="site-inline-code">StatCard</code>, workspace <code className="site-inline-code">W1–W6</code>, and grid{' '}
+              <code className="site-inline-code">E1–E11</code>). Version <code className="site-inline-code">{PACKAGE_VERSION}</code> has not been
+              published to GitHub Packages yet; consuming applications must keep pinning immutable{' '}
+              <code className="site-inline-code">{PUBLISHED_VERSION}</code> until release authorization.
+            </MessageBarBody>
+          </MessageBar>
+        ) : null}
         <WorkspaceSection
           title="1. Registry & authentication setup"
           description="The package is distributed through GitHub Packages. Always configure the registry scope and keep authentication tokens out of source control."
@@ -359,7 +446,7 @@ export function InstallUsagePage() {
                 <TableBody>
                   <TableRow>
                     <TableCell><code className="site-inline-code">{PACKAGE_NAME}</code></TableCell>
-                    <TableCell><code className="site-inline-code">{PACKAGE_VERSION}</code></TableCell>
+                    <TableCell><code className="site-inline-code">{PUBLISHED_VERSION}</code></TableCell>
                     <TableCell>Core design system package (exact pin; commit lockfile).</TableCell>
                   </TableRow>
                   <TableRow>
@@ -538,163 +625,131 @@ export function TokensPage() {
             Light theme only
           </Badge>
         }
-        description="Governed color roles, WCAG contrast checks, Fluent typography roles, spacing rhythm, and border radii generated directly from tokens/nidec-light.tokens.json."
+        description="Governed color roles, Fluent type roles, spacing rhythm, and border radii generated directly from tokens/nidec-light.tokens.json."
       />
 
-      <WorkspaceStack>
-        <WorkspaceSection
-          title="Color palette"
-          count={visibleColors.length}
-          countLabel={`${visibleColors.length} color tokens`}
-          description="Never hardcode raw hex values in application components. Consume nidecLightTheme or the --nidec-ui-color-* CSS variables."
-          actions={
-            <SegmentedControl
-              aria-label="Filter color token category"
-              size="small"
-              value={category}
-              onValueChange={(_, value) => setCategory(value as 'all' | ColorTokenCategory)}
-              options={[
-                { value: 'all', label: 'All' },
-                { value: 'brand', label: 'Brand' },
-                { value: 'text', label: 'Text' },
-                { value: 'surface', label: 'Surfaces & Borders' },
-                { value: 'semantic', label: 'Semantic & Focus' },
-              ]}
-            />
-          }
-        >
-          <div className="demo-stack">
-            {copiedToken && (
-              <MessageBar intent="success">
-                <MessageBarBody>Copied <code className="site-inline-code">{copiedToken}</code> to clipboard.</MessageBarBody>
-              </MessageBar>
-            )}
-            <div className="site-token-grid">
-              {visibleColors.map((token) => (
-                <article className="site-swatch-card" key={token.name}>
-                  <div
-                    className="site-swatch-card__color"
-                    style={{
-                      backgroundColor: token.cssVar ? `var(${token.cssVar})` : 'var(--nidec-ui-color-surface)',
-                      color: token.isDarkFill ? 'var(--colorNeutralForegroundOnBrand)' : 'var(--nidec-ui-color-text)',
-                    }}
+      <section className="site-sheet">
+        <div className="site-sheet__header">
+          <div>
+            <h2 className="site-sheet__title">Color palette ({visibleColors.length})</h2>
+            <p className="site-sheet__desc">
+              Consume <code className="site-inline-code">nidecLightTheme</code> or{' '}
+              <code className="site-inline-code">--nidec-ui-color-*</code> tokens. Never hardcode raw hex values.
+            </p>
+          </div>
+          <SegmentedControl
+            aria-label="Filter color token category"
+            size="small"
+            value={category}
+            onValueChange={(_, value) => setCategory(value as 'all' | ColorTokenCategory)}
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'brand', label: 'Brand' },
+              { value: 'text', label: 'Text' },
+              { value: 'surface', label: 'Surfaces' },
+              { value: 'semantic', label: 'Semantic' },
+            ]}
+          />
+        </div>
+
+        {copiedToken && (
+          <MessageBar intent="success">
+            <MessageBarBody>Copied <code className="site-inline-code">{copiedToken}</code> to clipboard.</MessageBarBody>
+          </MessageBar>
+        )}
+
+        <div className="site-token-list">
+          {visibleColors.map((token) => (
+            <div className="site-token-row" key={token.name}>
+              <div
+                className="site-token-swatch"
+                style={{
+                  backgroundColor: token.cssVar ? `var(${token.cssVar})` : 'var(--nidec-ui-color-surface)',
+                }}
+              />
+              <div className="site-token-meta">
+                <div className="site-token-meta__top">
+                  <span className="site-token-meta__name">{token.name}</span>
+                  <span className="site-token-meta__ratio">{token.contrastOnSurface.toFixed(2)}:1 vs white</span>
+                </div>
+                <div className="site-token-actions">
+                  <button
+                    type="button"
+                    className="site-token-copy-btn"
+                    title="Copy hex value"
+                    onClick={() => copyText(token.hex)}
                   >
-                    <span style={{ fontWeight: 600, fontSize: 13 }}>{token.name}</span>
-                    <span style={{ fontFamily: 'var(--fontFamilyMonospace)', fontSize: 12 }}>
-                      {token.contrastOnSurface.toFixed(2)}:1 on white
-                    </span>
-                  </div>
-                  <div className="site-swatch-card__body">
-                    <div className="site-swatch-card__title-row">
-                      <span className="site-swatch-card__hex">{token.hex}</span>
-                      <div className="demo-row">
-                        <Button size="small" onClick={() => copyText(token.hex)}>
-                          Hex
-                        </Button>
-                        {token.cssVar && (
-                          <Button size="small" onClick={() => copyText(`var(${token.cssVar})`)}>
-                            CSS var
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                    {token.cssVar ? (
-                      <code className="site-swatch-card__var">{token.cssVar}</code>
-                    ) : (
-                      <span className="demo-status-caption">Mapped to white on brand-strong fills</span>
-                    )}
-                    <p className="site-swatch-card__usage">{token.usage}</p>
-                  </div>
-                </article>
-              ))}
+                    {token.hex}
+                  </button>
+                  {token.cssVar && (
+                    <button
+                      type="button"
+                      className="site-token-copy-btn"
+                      title="Copy CSS custom property"
+                      onClick={() => copyText(`var(${token.cssVar})`)}
+                    >
+                      {token.cssVar}
+                    </button>
+                  )}
+                </div>
+                <p className="site-swatch-card__usage">{token.usage}</p>
+              </div>
             </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="site-sheet">
+        <div className="site-sheet__header">
+          <div>
+            <h2 className="site-sheet__title">Typography scale</h2>
+            <p className="site-sheet__desc">
+              Fluent 9 font stacks and semantic type roles; no custom font files are bundled.
+            </p>
           </div>
-        </WorkspaceSection>
+        </div>
+        <FactList
+          facts={[
+            { label: 'Sans stack', value: <code className="site-inline-code">{TYPE_FAMILIES.sans}</code> },
+            { label: 'Monospace stack', value: <code className="site-inline-code">{TYPE_FAMILIES.mono}</code> },
+          ]}
+        />
+        <div className="site-type-list">
+          {TYPE_STYLES.map((style) => (
+            <div className="site-type-row" key={style.name}>
+              <div className="site-type-row__role">
+                <div>
+                  <code className="site-inline-code">{style.name}</code>
+                </div>
+                <span className="site-type-row__metrics">
+                  {style.fontSize} / {style.lineHeight} · w{style.fontWeight}
+                </span>
+              </div>
+              <span
+                className="site-type-row__specimen"
+                style={{
+                  fontSize: style.fontSize,
+                  lineHeight: style.lineHeight,
+                  fontWeight: style.fontWeight,
+                }}
+              >
+                The quick brown fox — 0123456789
+              </span>
+              <span className="demo-status-caption">{style.usage}</span>
+            </div>
+          ))}
+        </div>
+      </section>
 
-        <WorkspaceSection
-          title="Automated WCAG contrast checks"
-          count={CONTRAST_CHECKS.length}
-          description="Every required foreground/background token pair verified by the design system build."
-        >
-          <TableScrollRegion aria-label="Contrast verification checks">
-            <Table aria-label="Contrast verification checks">
-              <RecordTableHeader>
-                <TableRow>
-                  <TableHeaderCell style={{ minWidth: 140 }}>Foreground</TableHeaderCell>
-                  <TableHeaderCell style={{ minWidth: 140 }}>Background</TableHeaderCell>
-                  <TableHeaderCell style={{ minWidth: 110 }}>Minimum</TableHeaderCell>
-                  <TableHeaderCell style={{ minWidth: 110 }}>Actual</TableHeaderCell>
-                  <TableHeaderCell style={{ minWidth: 100 }}>Status</TableHeaderCell>
-                </TableRow>
-              </RecordTableHeader>
-              <TableBody>
-                {CONTRAST_CHECKS.map((check) => (
-                  <TableRow key={`${check.fg}-${check.bg}`}>
-                    <TableCell><code className="site-inline-code">{check.fg}</code></TableCell>
-                    <TableCell><code className="site-inline-code">{check.bg}</code></TableCell>
-                    <TableCell>{check.min.toFixed(1)}:1</TableCell>
-                    <TableCell>{check.ratio.toFixed(2)}:1</TableCell>
-                    <TableCell>
-                      <Badge appearance="tint" color={check.pass ? 'success' : 'danger'}>
-                        {check.pass ? 'Pass' : 'Fail'}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableScrollRegion>
-        </WorkspaceSection>
-
-        <WorkspaceSection
-          title="Typography scale"
-          description="Uses Fluent 9 font stacks and semantic type roles. No custom font files are shipped."
-        >
-          <div className="demo-stack">
-            <FactList
-              facts={[
-                { label: 'Sans stack', value: <code className="site-inline-code">{TYPE_FAMILIES.sans}</code> },
-                { label: 'Monospace stack', value: <code className="site-inline-code">{TYPE_FAMILIES.mono}</code> },
-              ]}
-            />
-            <TableScrollRegion aria-label="Typography scale">
-              <Table aria-label="Typography scale">
-                <RecordTableHeader>
-                  <TableRow>
-                    <TableHeaderCell style={{ minWidth: 110 }}>Role</TableHeaderCell>
-                    <TableHeaderCell style={{ minWidth: 140 }}>Metrics</TableHeaderCell>
-                    <TableHeaderCell style={{ minWidth: 220 }}>Live sample</TableHeaderCell>
-                    <TableHeaderCell style={{ minWidth: 240 }}>Usage</TableHeaderCell>
-                  </TableRow>
-                </RecordTableHeader>
-                <TableBody>
-                  {TYPE_STYLES.map((style) => (
-                    <TableRow key={style.name}>
-                      <TableCell><code className="site-inline-code">{style.name}</code></TableCell>
-                      <TableCell>
-                        {style.fontSize} / {style.lineHeight} · w{style.fontWeight}
-                      </TableCell>
-                      <TableCell>
-                        <span
-                          style={{
-                            fontSize: style.fontSize,
-                            lineHeight: style.lineHeight,
-                            fontWeight: style.fontWeight,
-                          }}
-                        >
-                          Nidec UI Sample
-                        </span>
-                      </TableCell>
-                      <TableCell>{style.usage}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableScrollRegion>
+      <section className="site-sheet">
+        <div className="site-sheet__header">
+          <div>
+            <h2 className="site-sheet__title">Spacing &amp; corner radius</h2>
+            <p className="site-sheet__desc">Consistent layout rhythm across actions, fields, controls, and modules.</p>
           </div>
-        </WorkspaceSection>
-
-        <WorkspaceSection title="Spacing scale" description="Fluent spacing rhythm applied across controls, fields, and modules.">
+        </div>
+        <div>
+          <h3 className="site-sheet__subhead">Spacing tokens</h3>
           <div className="site-ruler-list">
             {SPACING_TOKENS.map((token) => (
               <div className="site-ruler-row" key={token.name}>
@@ -705,9 +760,9 @@ export function TokensPage() {
               </div>
             ))}
           </div>
-        </WorkspaceSection>
-
-        <WorkspaceSection title="Border radius" description="Consistent corner geometry across chips, controls, cards, and capsules.">
+        </div>
+        <div>
+          <h3 className="site-sheet__subhead">Corner radius</h3>
           <div className="site-radius-grid">
             {RADIUS_TOKENS.map((token) => (
               <div className="site-radius-card" key={token.name}>
@@ -720,8 +775,45 @@ export function TokensPage() {
               </div>
             ))}
           </div>
-        </WorkspaceSection>
-      </WorkspaceStack>
+        </div>
+      </section>
+
+      <WorkspaceSection
+        collapsible
+        defaultExpanded={false}
+        title="Automated WCAG contrast checks"
+        count={CONTRAST_CHECKS.length}
+        description="Expand to inspect all foreground/background token pairs verified during the build."
+      >
+        <TableScrollRegion aria-label="Contrast verification checks">
+          <Table aria-label="Contrast verification checks">
+            <RecordTableHeader>
+              <TableRow>
+                <TableHeaderCell style={{ minWidth: 140 }}>Foreground</TableHeaderCell>
+                <TableHeaderCell style={{ minWidth: 140 }}>Background</TableHeaderCell>
+                <TableHeaderCell style={{ minWidth: 110 }}>Minimum</TableHeaderCell>
+                <TableHeaderCell style={{ minWidth: 110 }}>Actual</TableHeaderCell>
+                <TableHeaderCell style={{ minWidth: 100 }}>Status</TableHeaderCell>
+              </TableRow>
+            </RecordTableHeader>
+            <TableBody>
+              {CONTRAST_CHECKS.map((check) => (
+                <TableRow key={`${check.fg}-${check.bg}`}>
+                  <TableCell><code className="site-inline-code">{check.fg}</code></TableCell>
+                  <TableCell><code className="site-inline-code">{check.bg}</code></TableCell>
+                  <TableCell>{check.min.toFixed(1)}:1</TableCell>
+                  <TableCell>{check.ratio.toFixed(2)}:1</TableCell>
+                  <TableCell>
+                    <Badge appearance="tint" color={check.pass ? 'success' : 'danger'}>
+                      {check.pass ? 'Pass' : 'Fail'}
+                    </Badge>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableScrollRegion>
+      </WorkspaceSection>
     </div>
   );
 }

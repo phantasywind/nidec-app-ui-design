@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { TableRowId } from '@fluentui/react-components';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ActionableCardGalleryItem, BusinessProcessFlow, BusinessProcessStageDetail, CardGallery, CardGalleryItem, CollectionList, CollectionListItem,
   ProcessStageIndicator, StageNavigator,
@@ -151,7 +151,20 @@ describe('consumer-neutral composite patterns', () => {
     expect(html).toContain('Commercial change');
     expect(html).toContain('Engineering change');
     expect(() => renderToStaticMarkup(createElement(SegmentedControl, { ...segmentedControlContract, 'aria-label': ' ' }))).toThrow('non-empty aria-label');
-    expect(() => renderToStaticMarkup(createElement(SegmentedControl, { ...segmentedControlContract, options: [segmentedControlContract.options[0]!] }))).toThrow('at least two');
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      // @ts-expect-error SegmentedControl requires at least two options at compile time.
+      const singleHtml = renderToStaticMarkup(createElement(SegmentedControl, { ...segmentedControlContract, options: [segmentedControlContract.options[0]!] }));
+      expect(singleHtml).toContain('disabled');
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('at least two options'));
+      const emptyHtml = renderToStaticMarkup(createElement(SegmentedControl, {
+        ...segmentedControlContract,
+        options: [] as unknown as SegmentedControlProps['options'],
+      }));
+      expect(emptyHtml).toBe('');
+    } finally {
+      warnSpy.mockRestore();
+    }
     expect(() => renderToStaticMarkup(createElement(SegmentedControl, { ...segmentedControlContract, value: 'missing' }))).toThrow('must match an option');
   });
 
@@ -616,9 +629,17 @@ describe('consumer-neutral composite patterns', () => {
     expect(() => renderToStaticMarkup(createElement(BusinessProcessFlow, {
       stages: [businessProcessStages[0], businessProcessStages[0]], 'aria-label': 'Lifecycle',
     }))).toThrow('unique');
-    expect(() => renderToStaticMarkup(createElement(BusinessProcessFlow, {
-      stages: [businessProcessStages[1], { ...businessProcessStages[1], id: 'second' }], 'aria-label': 'Lifecycle',
-    }))).toThrow('Only one');
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const degradedHtml = renderToStaticMarkup(createElement(BusinessProcessFlow, {
+        stages: [businessProcessStages[1], { ...businessProcessStages[1], id: 'second' }], 'aria-label': 'Lifecycle',
+      }));
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('multiple stages with status "current"'));
+      expect(degradedHtml.match(/data-stage-status="current"/g)).toHaveLength(1);
+      expect(degradedHtml).toContain('data-stage-status="upcoming"');
+    } finally {
+      warnSpy.mockRestore();
+    }
     expect(() => renderToStaticMarkup(createElement(BusinessProcessFlow, { stages: businessProcessStages, 'aria-label': ' ' }))).toThrow('non-empty');
     expect(() => renderToStaticMarkup(createElement(BusinessProcessFlow, {
       stages: businessProcessStages, viewedStageId: 'issued', 'aria-label': 'Lifecycle',
@@ -645,9 +666,17 @@ describe('consumer-neutral composite patterns', () => {
   it('rejects ambiguous structural input without interpreting business state', () => {
     expect(() => renderToStaticMarkup(createElement(ProcessStageIndicator, { stages: [], 'aria-label': 'Process' }))).toThrow('at least one stage');
     expect(() => renderToStaticMarkup(createElement(ProcessStageIndicator, { stages: [stages[0], stages[0]], 'aria-label': 'Process' }))).toThrow('unique');
-    expect(() => renderToStaticMarkup(createElement(ProcessStageIndicator, {
-      stages: [{ ...stages[1], id: 'one' }, { ...stages[1], id: 'two' }], 'aria-label': 'Process',
-    }))).toThrow('Only one');
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const degradedHtml = renderToStaticMarkup(createElement(ProcessStageIndicator, {
+        stages: [{ ...stages[1], id: 'one' }, { ...stages[1], id: 'two' }], 'aria-label': 'Process',
+      }));
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('multiple stages with status "current"'));
+      expect(degradedHtml.match(/data-stage-status="current"/g)).toHaveLength(1);
+      expect(degradedHtml).toContain('data-stage-status="upcoming"');
+    } finally {
+      warnSpy.mockRestore();
+    }
     expect(() => renderToStaticMarkup(createElement(ProcessStageIndicator, { stages, 'aria-label': ' ' }))).toThrow('non-empty');
   });
 });

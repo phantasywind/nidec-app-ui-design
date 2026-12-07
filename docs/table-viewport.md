@@ -63,3 +63,7 @@
 
 表格和只读字段里的金额：货币符号在数字前，中间一个空格，带千分位，小数位按币种固定，例如 `$ 100.00`、`¥ 1,250.50`、`-$ 86.50`，右对齐。用包里的 `formatCurrency(amount, currency)`；在 LiteEditableGrid、LiteRowEditGrid 里作为列的 `format` 传入，编辑时仍是纯数字。常用的美元、人民币用符号；日元以及其他与美元、人民币符号相同的货币一律用币种代码，例如 `JPY 1,200`、`HKD 50.00`。`formatCurrency` 默认就这样处理。
 
+## Grouped Section Rows with Frozen Columns (`TableScrollRegion`)
+
+When combining `GroupedTableSectionRow` with `TableScrollRegion` `frozenColumns`, `.nidec-ui-table-scroll-region[data-frozen-columns]` establishes inline container sizing (`container-type: inline-size`) and clamps `.nidec-ui-grouped-table__section-button` to `max-inline-size: 100cqi` with `padding: 0` on the spanning cell so section titles, summaries, and item counts remain pinned to the visible viewport while scrolling horizontally across wide tables.
+
