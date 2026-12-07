@@ -16,7 +16,7 @@ export type SegmentedControlOption = Readonly<{
 export type SegmentedControlProps = Omit<ComponentPropsWithoutRef<'div'>,
   'children' | 'onChange' | 'role'> & {
   'aria-label': string;
-  options: readonly SegmentedControlOption[];
+  options: readonly [SegmentedControlOption, SegmentedControlOption, ...SegmentedControlOption[]];
   /** The selected option's value, or null when no option is selected. */
   value: string | null;
   onValueChange: (event: MouseEvent | KeyboardEvent, value: string) => void;
@@ -53,18 +53,34 @@ export function SegmentedControl({
   disabled = false,
   className,
   ...props
-}: SegmentedControlProps): ReactElement<FluentToolbarProps> {
+}: SegmentedControlProps): ReactElement<FluentToolbarProps> | null {
   const styles = useSegmentedControlStyles();
+  const runtimeOptions = options as readonly SegmentedControlOption[];
   if (!ariaLabel.trim()) throw new Error('SegmentedControl requires a non-empty aria-label.');
-  if (options.length < 2) throw new Error('SegmentedControl requires at least two options.');
-  if (new Set(options.map(option => option.value)).size !== options.length) throw new Error('SegmentedControl option values must be unique.');
-  if (options.some(option => !option.value.trim() || !option.label.trim())) throw new Error('SegmentedControl options require non-empty values and labels.');
-  if (value !== null && !options.some(option => option.value === value)) throw new Error('SegmentedControl value must match an option or be null.');
+  if (new Set(runtimeOptions.map(option => option.value)).size !== runtimeOptions.length) throw new Error('SegmentedControl option values must be unique.');
+  if (runtimeOptions.some(option => !option.value.trim() || !option.label.trim())) throw new Error('SegmentedControl options require non-empty values and labels.');
+  if (runtimeOptions.length === 0) {
+    console.warn('SegmentedControl requires at least two options; received none.');
+    return null;
+  }
+  const singleOption = runtimeOptions.length === 1;
+  if (singleOption) {
+    console.warn('SegmentedControl requires at least two options; rendering single option as disabled.');
+  } else if (value !== null && !runtimeOptions.some(option => option.value === value)) {
+    throw new Error('SegmentedControl value must match an option or be null.');
+  }
+  let checkedItems: string[];
+  if (singleOption && value !== null && value !== runtimeOptions[0]!.value) {
+    console.warn('SegmentedControl value does not match the sole option; rendering unchecked.');
+    checkedItems = [];
+  } else {
+    checkedItems = value === null ? [] : [value];
+  }
 
   return createElement(FluentToolbar, {
     ...props,
     'aria-label': ariaLabel,
-    checkedValues: { [segmentedControlName]: value === null ? [] : [value] },
+    checkedValues: { [segmentedControlName]: checkedItems },
     className: withClass('nidec-ui-segmented-control', className),
     onCheckedValueChange: (event, data) => {
       const nextValue = data.checkedItems[0];
@@ -76,10 +92,10 @@ export function SegmentedControl({
   }, createElement(FluentToolbarRadioGroup, {
     'aria-label': ariaLabel,
     className: 'nidec-ui-segmented-control__group',
-  }, options.map(option => createElement(FluentToolbarRadioButton, {
+  }, runtimeOptions.map(option => createElement(FluentToolbarRadioButton, {
     appearance: 'subtle',
     className: mergeClasses('nidec-ui-segmented-control__item', styles.item),
-    ...((disabled || option.disabled) ? { disabled: true } : {}),
+    ...((disabled || singleOption || option.disabled) ? { disabled: true } : {}),
     key: option.value,
     name: segmentedControlName,
     value: option.value,

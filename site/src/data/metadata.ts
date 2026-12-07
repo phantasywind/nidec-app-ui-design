@@ -4,6 +4,8 @@ import { lightPalette } from '../../../src/internal/light-palette.mjs';
 
 export const PACKAGE_NAME = rootPackage.name;
 export const PACKAGE_VERSION = rootPackage.version;
+export const PUBLISHED_VERSION = '0.3.0';
+export const IS_UNRELEASED_PREVIEW = PACKAGE_VERSION !== PUBLISHED_VERSION;
 export const FLUENT_VERSION = rootPackage.peerDependencies['@fluentui/react-components'];
 export const DATE_PICKER_VERSION = rootPackage.peerDependencies['@fluentui/react-datepicker-compat'];
 export const REACT_PEER_RANGE = rootPackage.peerDependencies.react;

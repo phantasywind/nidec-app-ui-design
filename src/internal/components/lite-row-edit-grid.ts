@@ -3,7 +3,8 @@ import type { CSSProperties, FocusEvent, KeyboardEvent, MouseEvent, ReactElement
 import { lockIcon } from './icons';
 import { computeRenderRange } from './lite-editable-grid';
 import {
-  displayText, filterLiteGridOptions, prepareLiteGridColumns, readValue, renderTags, restingText, splitLiteGridValues,
+  displayTextForRow, filterLiteGridOptions, prepareLiteGridColumns, readValue, renderTags, resolveColumnOptions, restingText,
+  splitLiteGridValues,
 } from './lite-grid-shared';
 import type { LiteEditableGridOption, LiteGridCommonProps, PreparedColumn } from './lite-grid-shared';
 import { withClass } from './with-class';
@@ -40,7 +41,8 @@ export type LiteRowEditGridProps<Row> = LiteGridCommonProps<Row> & {
 
 type Draft = Readonly<Record<string, string>>;
 
-const editable = <Row,>(column: PreparedColumn<Row>) => column.kind !== 'none';
+const canEditCell = <Row,>(column: PreparedColumn<Row>, row: Row) =>
+  column.kind !== 'none' && column.canEdit?.(row) !== false;
 
 /**
  * The row with draft values written back under their column keys, so read-only
@@ -51,7 +53,7 @@ function rowWithDraft<Row>(row: Row, columns: readonly PreparedColumn<Row>[], dr
   if (row === null || typeof row !== 'object') return row;
   const copy = { ...(row as Record<string, unknown>) };
   for (const column of columns) {
-    if (!editable(column) || column.getValue || !(column.key in draft)) continue;
+    if (!canEditCell(column, row) || column.getValue || !(column.key in draft)) continue;
     const value = draft[column.key]!;
     copy[column.key] = column.kind === 'multiselect' && Array.isArray(copy[column.key]) ? (value ? value.split(',') : []) : value;
   }
@@ -59,12 +61,15 @@ function rowWithDraft<Row>(row: Row, columns: readonly PreparedColumn<Row>[], dr
 }
 
 function cellText<Row>(column: PreparedColumn<Row>, value: string, row: Row, resting: boolean): ReactNode {
-  if (column.kind === 'multiselect') return renderTags(column, splitLiteGridValues(value, column.options), column.maxVisibleTags ?? 2);
-  return resting ? restingText(column, value, row) : displayText(column, value);
+  if (column.kind === 'multiselect') {
+    const cellOptions = resolveColumnOptions(column, row);
+    return renderTags(column, splitLiteGridValues(value, cellOptions), column.maxVisibleTags ?? 2, cellOptions);
+  }
+  return resting ? restingText(column, value, row) : displayTextForRow(column, value, row);
 }
 
-function lockMark<Row>(column: PreparedColumn<Row>) {
-  return column.kind === 'none' ? h('span', { 'aria-hidden': true, className: 'nidec-ui-lite-grid__lock' }, lockIcon()) : null;
+function lockMark(show: boolean) {
+  return show ? h('span', { 'aria-hidden': true, className: 'nidec-ui-lite-grid__lock' }, lockIcon()) : null;
 }
 
 const rowElementId = (gridId: string, position: number) => `${gridId}-r${position}`;
@@ -80,6 +85,7 @@ type ViewRowProps<Row> = {
 };
 
 function ViewRowImpl<Row>({ row, rowId, position, current, locked, columns, gridId }: ViewRowProps<Row>): ReactElement {
+  const rowHasEditable = !locked && columns.some(column => canEditCell(column, row));
   return h('div', {
     'aria-disabled': locked ? true : undefined,
     'aria-rowindex': position + 2,
@@ -92,19 +98,25 @@ function ViewRowImpl<Row>({ row, rowId, position, current, locked, columns, grid
     role: 'row',
   },
   columns.map(column => {
+    const readOnly = locked || !canEditCell(column, row);
+    const showLock = readOnly && rowHasEditable;
     const value = readValue(column, row);
     const error = column.validate?.(value, row);
+    const content = readOnly && column.renderCell
+      ? column.renderCell(value, row)
+      : cellText(column, value, row, true);
     return h('div', {
       'aria-invalid': error ? true : undefined,
-      'aria-readonly': column.kind === 'none' ? true : undefined,
+      'aria-readonly': readOnly ? true : undefined,
       className: 'nidec-ui-lite-grid__cell',
       'data-align': column.align === 'end' ? 'end' : undefined,
-      'data-editor': column.kind,
+      'data-editor': readOnly ? 'none' : column.kind,
+      'data-has-lock': showLock ? true : undefined,
       'data-key': column.key,
       key: column.key,
       role: 'gridcell',
       title: error ?? (column.kind === 'longText' && value ? value : undefined),
-    }, h('span', { className: 'nidec-ui-lite-grid__text' }, cellText(column, value, row, true)), lockMark(column));
+    }, h('span', { className: 'nidec-ui-lite-grid__text' }, content), lockMark(showLock));
   }));
 }
 
@@ -123,6 +135,7 @@ function placePopup(field: HTMLElement): Placement {
 
 type ListFieldProps<Row> = {
   column: PreparedColumn<Row>;
+  row: Row;
   value: string;
   label: string;
   listId: string;
@@ -134,8 +147,8 @@ type ListFieldProps<Row> = {
  * click, Space, Alt+Down or typing; Enter picks, Esc closes it. Enter on a
  * closed field and Esc on a closed field belong to the row (confirm, cancel).
  */
-function ListField<Row>({ column, value, label, listId, onChange }: ListFieldProps<Row>) {
-  const options = column.options ?? [];
+function ListField<Row>({ column, row, value, label, listId, onChange }: ListFieldProps<Row>) {
+  const options = resolveColumnOptions(column, row);
   const multi = column.kind === 'multiselect';
   const combo = column.kind === 'combobox';
   const [open, setOpen] = useState(false);
@@ -262,7 +275,10 @@ function ListField<Row>({ column, value, label, listId, onChange }: ListFieldPro
       onClick: () => pick(option),
       onMouseEnter: () => setHighlight(index),
       role: 'option',
-    }, option.text))) : null;
+    }, option.description ? [
+      h('span', { className: 'nidec-ui-lite-grid__option-text', key: 'text' }, option.text),
+      h('span', { className: 'nidec-ui-lite-grid__option-description', key: 'description' }, option.description),
+    ] : option.text))) : null;
 
   const common = {
     'aria-activedescendant': active,
@@ -288,7 +304,7 @@ function ListField<Row>({ column, value, label, listId, onChange }: ListFieldPro
       },
       onClick: () => (open ? hide() : show()),
       spellCheck: false,
-      value: query ?? displayText(column, value),
+      value: query ?? displayTextForRow(column, value, row),
     })
     : h('div', {
       ...common,
@@ -304,7 +320,7 @@ function ListField<Row>({ column, value, label, listId, onChange }: ListFieldPro
         if (open) hide(); else show();
       },
       tabIndex: 0,
-    }, multi ? renderTags(column, picked, Number.POSITIVE_INFINITY) : displayText(column, value));
+    }, multi ? renderTags(column, picked, Number.POSITIVE_INFINITY, options) : displayTextForRow(column, value, row));
 
   return h('div', { className: 'nidec-ui-lite-grid__field-list', ref: fieldRef }, control,
     h('span', { 'aria-hidden': true, className: 'nidec-ui-lite-grid__field-chevron' }), list);
@@ -320,7 +336,7 @@ type EditRowProps<Row> = {
   gridId: string;
   style: CSSProperties | undefined;
   onField: (key: string, value: string) => void;
-  onSave: (next: boolean) => void;
+  onSave: () => void;
   onCancel: () => void;
   onLeave: () => void;
 };
@@ -330,6 +346,7 @@ function EditRow<Row>({
 }: EditRowProps<Row>): ReactElement {
   const [focusedKey, setFocusedKey] = useState<string | undefined>(undefined);
   const shownRow = rowWithDraft(row, columns, draft);
+  const rowHasEditable = columns.some(column => canEditCell(column, shownRow));
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.nativeEvent.isComposing) return;
     if (event.key === 'Escape') { event.preventDefault(); onCancel(); return; }
@@ -337,7 +354,7 @@ function EditRow<Row>({
     const target = event.target as HTMLElement;
     if (target.tagName === 'TEXTAREA' && !(event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
-    onSave(true);
+    onSave();
   };
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {
     // Leaving the row saves it; switching to another window does not.
@@ -359,7 +376,8 @@ function EditRow<Row>({
     style,
   },
   columns.map(column => {
-    const readOnly = !editable(column);
+    const readOnly = !canEditCell(column, shownRow);
+    const showLock = readOnly && rowHasEditable;
     const value = readOnly ? readValue(column, shownRow) : (draft[column.key] ?? '');
     const error = errors[column.key];
     const label = `${column.header}, ${rowId}`;
@@ -370,7 +388,7 @@ function EditRow<Row>({
       let control: ReactElement;
       if (column.kind === 'select' || column.kind === 'combobox' || column.kind === 'multiselect') {
         control = h(ListField<Row>, {
-          column, label, listId: `${gridId}-${column.key}-list`, onChange: (next: string) => onField(column.key, next), value,
+          column, label, listId: `${gridId}-${column.key}-list`, onChange: (next: string) => onField(column.key, next), row: shownRow, value,
         });
       } else if (column.kind === 'longText') {
         control = h('textarea', {
@@ -406,20 +424,24 @@ function EditRow<Row>({
         title: error,
       }, control);
     }
+    const textContent = readOnly && column.renderCell
+      ? column.renderCell(value, shownRow)
+      : cellText(column, value, shownRow, readOnly);
     return h('div', {
       'aria-invalid': error ? true : undefined,
       'aria-readonly': readOnly ? true : undefined,
       className: 'nidec-ui-lite-grid__cell',
       'data-align': column.align === 'end' ? 'end' : undefined,
-      'data-editor': column.kind,
+      'data-editor': readOnly ? 'none' : column.kind,
+      'data-has-lock': showLock ? true : undefined,
       'data-key': column.key,
       key: column.key,
       role: 'gridcell',
     },
     // Keeps the cell's layout; the field is drawn over it.
-    h('span', { 'aria-hidden': readOnly ? undefined : true, className: 'nidec-ui-lite-grid__text' }, cellText(column, value, shownRow, readOnly)),
+    h('span', { 'aria-hidden': readOnly ? undefined : true, className: 'nidec-ui-lite-grid__text' }, textContent),
     field,
-    lockMark(column));
+    lockMark(showLock));
   }));
 }
 
@@ -449,6 +471,7 @@ export function LiteRowEditGrid<Row>({
   overscan = DEFAULT_OVERSCAN,
   canEditRow,
   onActiveRowChange,
+  enterBehavior = 'moveDown',
   className,
   style,
   onFocus,
@@ -488,7 +511,7 @@ export function LiteRowEditGrid<Row>({
   const errors: Record<string, string | undefined> = {};
   if (editing && editingRow !== undefined) {
     const shown = rowWithDraft(editingRow, prepared, editing.draft);
-    for (const column of prepared) if (editable(column)) errors[column.key] = column.validate?.(editing.draft[column.key] ?? '', shown);
+    for (const column of prepared) if (canEditCell(column, shown)) errors[column.key] = column.validate?.(editing.draft[column.key] ?? '', shown);
   }
 
   const activeRow = active === null ? undefined : rows[active];
@@ -521,7 +544,7 @@ export function LiteRowEditGrid<Row>({
     const rowIndex = rows.findIndex(row => getRowId(row) === current.id);
     const row = rows[rowIndex];
     if (row === undefined) return;
-    const changes = prepared.filter(column => editable(column) && current.draft[column.key] !== readValue(column, row))
+    const changes = prepared.filter(column => canEditCell(column, row) && current.draft[column.key] !== readValue(column, row))
       .map(column => {
         const value = current.draft[column.key] ?? '';
         return column.kind === 'multiselect'
@@ -534,14 +557,14 @@ export function LiteRowEditGrid<Row>({
 
   const start = (position: number, columnKey?: string) => {
     const row = rows[position];
-    if (row === undefined || (canEditRow && !canEditRow(row)) || !prepared.some(editable)) return;
+    if (row === undefined || (canEditRow && !canEditRow(row)) || !prepared.some(column => canEditCell(column, row))) return;
     const rowId = getRowId(row);
     if (editingRef.current?.id === rowId) return;
     save();
     activate(position);
-    const key = columnKey && prepared.some(column => column.key === columnKey && editable(column)) ? columnKey : undefined;
+    const key = columnKey && prepared.some(column => column.key === columnKey && canEditCell(column, row)) ? columnKey : undefined;
     focusRequest.current = key ?? '';
-    const next = { id: rowId, draft: Object.fromEntries(prepared.filter(editable).map(column => [column.key, readValue(column, row)])) };
+    const next = { id: rowId, draft: Object.fromEntries(prepared.filter(column => canEditCell(column, row)).map(column => [column.key, readValue(column, row)])) };
     editingRef.current = next;
     setEditing(next);
   };
@@ -623,10 +646,10 @@ export function LiteRowEditGrid<Row>({
     onCancel: () => { editingRef.current = null; setEditing(null); focusGrid(); },
     onField,
     onLeave: save,
-    onSave: (next: boolean) => {
+    onSave: () => {
       save();
       focusGrid();
-      if (next) activate(Math.min(count - 1, position + 1));
+      if (enterBehavior !== 'stay') activate(Math.min(count - 1, position + 1));
     },
     position, row: rows[position] as Row, rowId: editing!.id, style: rowStyle,
   });

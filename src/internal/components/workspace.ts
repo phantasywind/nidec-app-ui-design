@@ -1,5 +1,6 @@
-import { createElement } from 'react';
+import { createElement, useId, useState } from 'react';
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
+import { chevronDownIcon } from './icons';
 import { CountBadge } from './record-patterns';
 import { withClass } from './with-class';
 
@@ -79,20 +80,53 @@ export type WorkspaceSectionProps = Omit<ComponentPropsWithoutRef<'section'>, 'c
    */
   headerContent?: ReactNode;
   actions?: ReactNode;
+  /** Enables disclosure toggle on the module heading while keeping actions and header controls visible. */
+  collapsible?: boolean;
+  /** Controlled expanded state when `collapsible` is true. */
+  expanded?: boolean;
+  /** Initial expanded state when `collapsible` is true and uncontrolled. Default true. */
+  defaultExpanded?: boolean;
+  onExpandedChange?: (expanded: boolean) => void;
+  /** Optional accessible label for the section disclosure button when `title` is non-textual. */
+  toggleLabel?: string;
   children: ReactNode;
 };
 
 /** Standard white bordered module for one workspace region; nested content must not add a redundant surface. */
 export function WorkspaceSection({
-  title, count, countLabel, description, headerContent, actions, children, className, ...props
+  title, count, countLabel, description, headerContent, actions,
+  collapsible = false, expanded, defaultExpanded = true, onExpandedChange, toggleLabel,
+  children, className, ...props
 }: WorkspaceSectionProps) {
-  const heading = createElement('h2', { className: 'nidec-ui-workspace-section__title' }, title,
-    count === undefined ? null : createElement(CountBadge, {
-      count, className: 'nidec-ui-workspace-section__count', ...(countLabel ? { 'aria-label': countLabel } : {}),
-    }));
+  const contentId = useId();
+  const [ownExpanded, setOwnExpanded] = useState(defaultExpanded);
+  const isExpanded = expanded ?? ownExpanded;
+  const toggle = () => {
+    const next = !isExpanded;
+    if (expanded === undefined) setOwnExpanded(next);
+    onExpandedChange?.(next);
+  };
+  const countNode = count === undefined ? null : createElement(CountBadge, {
+    count, className: 'nidec-ui-workspace-section__count', ...(countLabel ? { 'aria-label': countLabel } : {}),
+  });
+  const heading = createElement('h2', { className: 'nidec-ui-workspace-section__title' },
+    ...(collapsible
+      ? [createElement('button', {
+        type: 'button',
+        className: 'nidec-ui-workspace-section__toggle',
+        'aria-expanded': isExpanded,
+        'aria-controls': contentId,
+        ...(toggleLabel ? { 'aria-label': toggleLabel } : {}),
+        onClick: toggle,
+      },
+      createElement('span', { className: 'nidec-ui-workspace-section__toggle-icon', 'aria-hidden': true }, chevronDownIcon()),
+      createElement('span', { className: 'nidec-ui-workspace-section__toggle-label' }, title),
+      countNode)]
+      : [title, countNode]));
   const toolbarHeader = headerContent !== undefined;
   return createElement('section', {
     ...props,
+    ...(collapsible ? { 'data-collapsible': 'true', ...(!isExpanded ? { 'data-collapsed': 'true' } : {}) } : {}),
     className: withClass(`nidec-ui-workspace-section${toolbarHeader ? ' nidec-ui-workspace-section--toolbar-header' : ''}`, className),
   },
   createElement('header', { className: 'nidec-ui-workspace-section__header' },
@@ -101,7 +135,10 @@ export function WorkspaceSection({
         createElement('div', { className: 'nidec-ui-workspace-section__header-content' }, headerContent)) : heading,
       description === undefined ? null : createElement('div', { className: 'nidec-ui-workspace-section__description' }, description)),
     actions === undefined ? null : createElement('div', { className: 'nidec-ui-workspace-section__actions' }, actions)),
-  createElement('div', { className: 'nidec-ui-workspace-section__content' }, children));
+  createElement('div', {
+    ...(collapsible ? { id: contentId, hidden: !isExpanded } : {}),
+    className: 'nidec-ui-workspace-section__content',
+  }, children));
 }
 
 export type WorkspaceStackProps = Omit<ComponentPropsWithoutRef<'div'>, 'children'> & {

@@ -47,3 +47,10 @@
   - Preserves 100% of the approved keyboard/mouse ergonomics (click / `Enter` / `F4` / `ArrowDown` / printable-char open, `Delete` / `Backspace` clear, debounced search, sortable multi-column table, sticky headers, double-click confirm, and equal-height `300px` optional `manualMode` tab so footer buttons never jump).
   - Keeps zero new runtime dependencies (uses built-in SVG glyphs in `src/internal/components/icons.ts` and Fluent semantic tokens) and passes `scripts/check-boundaries.mjs` business-term and export-surface checks.
   - Staged cleanly on `main` for the next scheduled package release without mutating the published `0.3.0` release.
+
+## D-007: Editorial Preview Site Overhaul and Pre-Release Preview Versioning (`0.4.0` Preview / `0.3.0` Published)
+- **Date**: 2026-12-06
+- **Decision**: Bump the working package metadata (`package.json`, `package-lock.json`, `scripts/release-contract.mjs`, and `tests/package-contract.test.ts`) to minor preview version `0.4.0` (reflecting additive `Lookup`, `StatCard`, `W1–W6`, and `E1–E11` APIs/exports) while merging the preview site overhaul to `main` for GitHub Pages deployment — without tagging or publishing `0.4.0`.
+- **Site Contract**:
+  - Topbar badge, hero cover, and Overview "What's new" explicitly label `v0.4.0 preview` (unreleased).
+  - Install instructions, pinned dependency table, and topbar/overview GitHub Release links preserve published `0.3.0` (`v0.3.0`) until `0.4.0` is formally authorized and released.

@@ -42,7 +42,7 @@ const compositePatterns = [
   'SingleSelectDropdown', 'Lookup', 'LookupSearchWindow', 'createLookupAnchor', 'Pagination', 'FactList', 'FormDrawer', 'SectionNavigation', 'StepStatusIcon', 'TableScrollRegion',
   'numericColumnClassName', 'TruncatedText', 'MatrixCellButton', 'RecordLink', 'CountBadge', 'ActiveBadge', 'RowEndStatus', 'EmptyState',
   'MoreActionsMenu', 'BusinessNumberInput', 'formatCurrency', 'FormGrid', 'FormGridItem', 'ChangeHistoryTable',
-  'UnsavedChangesProvider', 'useUnsavedChanges', 'useConfirmDiscard', 'StickySaveBar',
+  'UnsavedChangesProvider', 'useUnsavedChanges', 'useConfirmDiscard', 'StickySaveBar', 'StatCard',
 ] as const;
 
 describe('Fluent public boundary', () => {

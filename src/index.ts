@@ -15,7 +15,7 @@ export type { EditableGridProps, EditableGridRowActionGroupProps } from './inter
 export { LiteEditableGrid } from './internal/components/lite-editable-grid';
 export type {
   LiteEditableGridProps, LiteEditableGridColumn, LiteEditableGridEditor, LiteEditableGridOption, LiteEditableGridCellChange,
-  LiteEditableGridGroup, LiteEditableGridRowHeight,
+  LiteEditableGridGroup, LiteEditableGridRowHeight, LiteEditableGridLookupRequest, LiteEditableGridRowTone,
 } from './internal/components/lite-editable-grid';
 export { LiteRowEditGrid } from './internal/components/lite-row-edit-grid';
 export type { LiteRowEditGridProps, LiteRowEditGridRowChange } from './internal/components/lite-row-edit-grid';
@@ -78,6 +78,8 @@ export type {
   ProcessStageStatus, ProcessStageDefinition, ProcessStageIndicatorProps, StageNavigatorProps,
   BusinessProcessStageDefinition, BusinessProcessStageStatus, BusinessProcessFlowProps, BusinessProcessStageCheck, BusinessProcessStageDetailProps,
 } from './internal/components/process-stage';
+export { StatCard } from './internal/components/stat-card';
+export type { StatCardProps, StatCardTone } from './internal/components/stat-card';
 
 export {
   Input, Field, Dialog, DialogTrigger, DialogSurface, DialogBody,

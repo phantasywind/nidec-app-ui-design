@@ -28,15 +28,33 @@ export type StageNavigatorProps = Omit<ProcessStageIndicatorProps, 'onStageSelec
   onStageSelect: (event: MouseEvent<HTMLButtonElement>, stage: ProcessStageDefinition) => void;
 };
 
+function normalizeCurrentStages<T extends { status: string }>(stages: readonly T[], componentName: string): readonly T[] {
+  let seenCurrent = false;
+  let hadExtra = false;
+  const normalized = stages.map(stage => {
+    if (stage.status !== 'current') return stage;
+    if (!seenCurrent) {
+      seenCurrent = true;
+      return stage;
+    }
+    hadExtra = true;
+    return { ...stage, status: 'upcoming' as T['status'] };
+  });
+  if (hadExtra) {
+    console.warn(`${componentName} received multiple stages with status "current"; keeping the first and treating subsequent ones as "upcoming".`);
+  }
+  return normalized;
+}
+
 /** @deprecated Use StageNavigator for peer workspaces or BusinessProcessFlow for governed lifecycle and reached-stage viewing. */
 export function ProcessStageIndicator({ 'aria-label': ariaLabel, stages, orientation = 'responsive', selectedStageId, onStageSelect, className, ...props }: ProcessStageIndicatorProps) {
   if (!ariaLabel.trim()) throw new Error('ProcessStageIndicator requires a non-empty aria-label.');
   if (stages.length === 0) throw new Error('ProcessStageIndicator requires at least one stage.');
   if (new Set(stages.map(stage => stage.id)).size !== stages.length) throw new Error('Process stage IDs must be unique.');
-  if (stages.filter(stage => stage.status === 'current').length > 1) throw new Error('Only one process stage may be current.');
   if (selectedStageId !== undefined && !stages.some(stage => stage.id === selectedStageId)) throw new Error('Selected stage ID must exist.');
+  const normalizedStages = normalizeCurrentStages(stages, 'ProcessStageIndicator');
   return createElement('ol', { ...props, 'aria-label': ariaLabel, className: withClass(`nidec-ui-process-stage nidec-ui-process-stage--${orientation}`, className) },
-    stages.map((stage, index) => {
+    normalizedStages.map((stage, index) => {
       const current = selectedStageId === undefined
         ? stage.status === 'current' ? { 'aria-current': 'step' as const } : {}
         : stage.id === selectedStageId ? { 'aria-current': 'location' as const } : {};
@@ -152,12 +170,14 @@ export function BusinessProcessFlow({ 'aria-label': ariaLabel, stages, viewedSta
   if (!ariaLabel.trim()) throw new Error('BusinessProcessFlow requires a non-empty aria-label.');
   if (stages.length === 0) throw new Error('BusinessProcessFlow requires at least one stage.');
   if (new Set(stages.map(stage => stage.id)).size !== stages.length) throw new Error('Business process stage IDs must be unique.');
-  if (stages.filter(stage => stage.status === 'current').length > 1) throw new Error('Only one business process stage may be current.');
   if (viewedStageId !== undefined && !stages.some(stage => stage.id === viewedStageId && stage.status !== 'upcoming')) {
     throw new Error('Viewed business process stage must be a reached stage.');
   }
   const styles = useStageDetailStyles();
-  const activeViewId = viewedStageId ?? stages.find(stage => stage.status === 'current')?.id;
+  const normalizedStages = normalizeCurrentStages(stages, 'BusinessProcessFlow');
+  const firstCurrentId = normalizedStages.find(stage => stage.status === 'current')?.id;
+  const viewedRemainsReached = viewedStageId !== undefined && normalizedStages.some(stage => stage.id === viewedStageId && stage.status !== 'upcoming');
+  const activeViewId = viewedRemainsReached ? viewedStageId : firstCurrentId;
 
   return createElement('section', {
     ...props,
@@ -165,7 +185,7 @@ export function BusinessProcessFlow({ 'aria-label': ariaLabel, stages, viewedSta
     className: withClass('nidec-ui-business-process-flow', className),
     tabIndex: props.tabIndex ?? 0,
   }, createElement('ol', { className: 'nidec-ui-business-process-flow__track' },
-    stages.map((stage, index) => {
+    normalizedStages.map((stage, index) => {
       const detail = stage.status === 'upcoming' ? undefined : renderStageDetail?.(stage);
       const hasDetail = detail !== undefined && detail !== null && detail !== false;
       const interactive = stage.status !== 'upcoming' && (onStageView !== undefined || hasDetail);

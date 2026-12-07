@@ -70,10 +70,17 @@ export function BusinessNumberInput({
     useGrouping: grouping,
   }));
   const [editing, setEditing] = useState<string | null>(null);
+  const [prevValue, setPrevValue] = useState(value);
   const inRange = (number: number) => (min === undefined || number >= min) && (max === undefined || number <= max);
-  // While editing, an outside change of value replaces the text only when the text is an accepted number that means something else.
-  const typed = editing === null ? undefined : parse(editing);
-  const text = typed !== undefined && typed !== value && (typed === null || inRange(typed)) ? format(value, false) : editing;
+  // While editing, only an actual external change of `value` replaces the draft (ignoring echo-backs and parent rejections of null).
+  let currentEditing = editing;
+  if (value !== prevValue) {
+    setPrevValue(value);
+    if (editing !== null && parse(editing) !== value) {
+      currentEditing = format(value, false);
+      setEditing(currentEditing);
+    }
+  }
   const allowed = new RegExp(`^${min !== undefined && min >= 0 ? '' : '-?'}[\\d,]*${decimals > 0 ? `(\\.\\d{0,${decimals}})?` : ''}$`);
 
   return createElement(FluentInput, {
@@ -81,7 +88,7 @@ export function BusinessNumberInput({
     className: withClass('nidec-ui-number-input', className),
     ...(unit === undefined ? {} : { contentAfter: createElement('span', { className: 'nidec-ui-number-input__unit' }, unit) }),
     inputMode: decimals > 0 ? 'decimal' : 'numeric',
-    value: text ?? format(value, thousandsSeparator),
+    value: currentEditing ?? format(value, thousandsSeparator),
     onFocus: event => {
       setEditing(format(value, false));
       onFocus?.(event);
@@ -96,7 +103,7 @@ export function BusinessNumberInput({
       }
     },
     onBlur: event => {
-      const typed = text ?? '';
+      const typed = currentEditing ?? '';
       const number = parse(typed);
       if (number === undefined) onInvalidInput?.({ text: typed, reason: 'invalid-input' });
       else if (number !== null && !inRange(number)) onInvalidInput?.({ text: typed, reason: 'out-of-range' });

@@ -28,6 +28,7 @@ import {
   BusinessProcessFlowDemo,
   CollectionsCardsDemo,
   StageNavigatorDemo,
+  StatCardDemo,
   WorkspaceStructureDemo,
 } from '../demos/LayoutsAndWorkflowDemos';
 import {
@@ -89,6 +90,7 @@ export const FOUNDATION_NAV: readonly NavItemMeta[] = [
   { route: '', group: 'Start here', title: 'Overview', keywords: 'home overview version changelog summary' },
   { route: 'install', group: 'Start here', title: 'Install & Usage Guide', keywords: 'npm install npmrc github packages setup adoption migration rollback' },
   { route: 'tokens', group: 'Start here', title: 'Design Tokens', keywords: 'color palette hex css variables contrast typography spacing radius theme' },
+  { route: 'components', group: 'Start here', title: 'Components Gallery', keywords: 'components gallery visual catalog index overview' },
   { route: 'archetypes', group: 'Start here', title: 'Page Archetypes', keywords: 'page selection layout template directory form governance master data' },
 ];
 
@@ -474,10 +476,10 @@ const { confirmDiscard } = useConfirmDiscard();
     route: 'components/lite-editable-grid',
     group: 'Tables & Grids',
     title: 'LiteEditableGrid',
-    subtitle: 'Preferred lightweight cell-editable grid with auto or fixed virtualized row heights and optional 2-level grouping.',
-    keywords: 'LiteEditableGrid cell edit bom auto rowHeight virtualized grouping formatCurrency',
+    subtitle: 'Preferred lightweight cell-editable grid with auto or fixed virtualized row heights, lookup delegation, row tones, and 2-level grouping.',
+    keywords: 'LiteEditableGrid cell edit bom auto rowHeight virtualized grouping formatCurrency lookup canEdit getOptions renderCell readOnly editOn enterBehavior getRowTone rowSelectorColumn',
     subpath: '',
-    symbols: ['LiteEditableGrid', 'EditableGrid', 'formatCurrency'],
+    symbols: ['LiteEditableGrid', 'EditableGrid', 'LookupSearchWindow', 'createLookupAnchor', 'formatCurrency'],
     Demo: LiteEditableGridDemo,
     code: `<EditableGrid aria-label="Line editor" density="compact">
   <LiteEditableGrid
@@ -485,15 +487,20 @@ const { confirmDiscard } = useConfirmDiscard();
     columns={columns}
     rows={rows}
     getRowId={(r) => r.id}
-    rowHeight="auto"
-    height={420}
+    editOn="click"
+    enterBehavior="moveDown"
+    getRowTone={(r) => r.tone}
+    rowSelectorColumn="line"
+    selectedRowId={selectedId}
+    onSelectedRowChange={setSelectedId}
     getRowGroup={(r) => [r.section]}
     onCellChange={handleCellChange}
   />
 </EditableGrid>`,
     dos: [
       'Prefer LiteEditableGrid for BOM templates, project line lists, and rows with long wrapped descriptions, tags, or section groups.',
-      'Keep default rowHeight="auto" for <= ~300 rows; pass explicit rowHeight={32 | 40 | 48} for virtual scrolling thousands of rows.',
+      'Use editor: "lookup" + onLookup + LookupSearchWindow (createLookupAnchor(req.rect)) for catalog pickers rather than packing huge lists into combobox.',
+      'Use column.canEdit, column.getOptions, and column.renderCell for row-level cell gating, dependent dropdown options, and read-only status badges.',
       'Pass format: (v) => formatCurrency(v, "USD") so resting cells show formatted amounts while editors edit plain numbers.',
     ],
     donts: [
@@ -501,14 +508,15 @@ const { confirmDiscard } = useConfirmDiscard();
       'Do not add per-row Save/Cancel buttons — edits commit automatically on cell leave and cancel on Escape.',
       'Do not use Fluent Table with embedded Fluent inputs for high-density editable grids.',
     ],
-    ownership: 'The application owns rows, column schemas, validation functions, derived calculations, and server persistence.',
+    ownership: 'The application owns rows, column schemas, lookup catalogs, validation functions, derived calculations, and server persistence.',
     propsList: [
-      { name: 'columns', type: 'readonly LiteEditableGridColumn<Row>[]', description: 'Column definitions supporting editors: none, text, longText, number, select, combobox, multiselect.' },
+      { name: 'columns', type: 'readonly LiteEditableGridColumn<Row>[]', description: 'Supports none, text, longText, number, select, combobox, multiselect, lookup; per-column canEdit, getOptions, renderCell, onLookup, option.description.' },
       { name: 'rows / getRowId', type: 'readonly Row[] / (row: Row) => string', description: 'Row collection and stable unique row key.' },
       { name: 'onCellChange', type: '(change: LiteEditableGridCellChange<Row>) => void', description: 'Fired when a changed cell commits on leave/Enter.' },
-      { name: 'rowHeight', type: "'auto' | 32 | 40 | 48", defaultValue: "'auto'", description: 'Auto wraps multiline text; fixed heights enable virtual scrolling.' },
-      { name: 'getRowGroup', type: '(row: Row) => readonly string[]', description: 'Optional 1- or 2-level collapsible section path (e.g. [section] or [section, subsection]).' },
-      { name: 'height', type: 'number | string', defaultValue: "'28rem'", description: 'Scroll viewport height.' },
+      { name: 'editOn / enterBehavior', type: "'doubleClick' | 'click' / 'moveDown' | 'stay'", defaultValue: "'doubleClick' / 'moveDown'", description: 'Controls single-click edit activation and Enter commit navigation.' },
+      { name: 'readOnly', type: 'boolean', defaultValue: 'false', description: 'Locks the entire grid without showing per-cell lock icons.' },
+      { name: 'getRowTone / rowSelectorColumn / selectedRowId', type: "'success'|'info'|'warning'|'danger' / string / string|null", description: '3px semantic row stripe and single-row key-column selection.' },
+      { name: 'rowHeight / getRowGroup / height', type: "'auto' | 32 | 40 | 48 / callback / number|string", defaultValue: "'auto' / '28rem'", description: 'Auto wrapping or virtualized fixed height, optional 2-level sections, and scroll viewport height.' },
     ],
   },
   {
@@ -595,10 +603,10 @@ const { confirmDiscard } = useConfirmDiscard();
     route: 'components/data-table',
     group: 'Tables & Grids',
     title: 'Data Table & TableScrollRegion',
-    subtitle: 'Table, RecordTableHeader, TableScrollRegion, RecordLink, TruncatedText, and MatrixCellButton.',
-    keywords: 'Table DataGrid TableScrollRegion pinnedScrollbar frozenColumns RecordLink TruncatedText MatrixCellButton numericColumnClassName',
+    subtitle: 'Table, RecordTableHeader, TableScrollRegion, GroupedTableSectionRow, RecordLink, TruncatedText, and MatrixCellButton.',
+    keywords: 'Table DataGrid TableScrollRegion GroupedTableSectionRow pinnedScrollbar frozenColumns RecordLink TruncatedText MatrixCellButton numericColumnClassName',
     subpath: '',
-    symbols: ['Table', 'RecordTableHeader', 'TableScrollRegion', 'RecordLink', 'TruncatedText', 'MatrixCellButton', 'numericColumnClassName'],
+    symbols: ['Table', 'RecordTableHeader', 'TableScrollRegion', 'GroupedTableSectionRow', 'RecordLink', 'TruncatedText', 'MatrixCellButton', 'numericColumnClassName'],
     Demo: DataTableDemo,
     code: `<TableScrollRegion aria-label="Records" pinnedScrollbar maxHeight={320} frozenColumns={1}>
   <Table aria-label="Records">
@@ -613,6 +621,7 @@ const { confirmDiscard } = useConfirmDiscard();
 </TableScrollRegion>`,
     dos: [
       'Wrap wide tables in TableScrollRegion with pinnedScrollbar, maxHeight (sticky header), and frozenColumns when needed.',
+      'Combine GroupedTableSectionRow with TableScrollRegion frozenColumns: section titles stay clamped to the visible container inline size (100cqi) during horizontal scroll.',
       'Use RecordTableHeader / RecordDataGridHeader for consistent neutral header distinction.',
       'Enforce one field per column; put the single navigable RecordLink in the primary identity column.',
       'Right-align numeric/currency columns with numericColumnClassName and truncate long text with TruncatedText.',
@@ -843,34 +852,75 @@ const { confirmDiscard } = useConfirmDiscard();
     ],
   },
   {
+    route: 'components/stat-card',
+    group: 'Layouts & Navigation',
+    title: 'StatCard (KPI Tiles)',
+    subtitle: 'Governed single-metric KPI tile with tabular numerals, semantic left accent bar, and optional description.',
+    keywords: 'StatCard kpi metric dashboard card tone brand info success warning danger neutral',
+    subpath: '',
+    symbols: ['StatCard'],
+    Demo: StatCardDemo,
+    canvasBackground: true,
+    code: `<StatCard
+  tone="brand"
+  value="128"
+  label="Active specifications"
+  description="Synchronized across 3 plants"
+/>`,
+    dos: [
+      'Use StatCard for concise single-metric KPI tiles above workspaces or analytics summaries.',
+      'Choose one of the 6 governed semantic tones (brand, info, success, warning, danger, neutral) backed by package CSS tokens.',
+      'Rely on built-in tabular-nums styling for numeric alignment across sibling KPI cards.',
+    ],
+    donts: [
+      'Do not embed custom inline SVG charts or sparklines inside StatCard — chart visualizations stay separate.',
+      'Do not nest StatCard inside a bordered card without visual spacing, or override left accent colors with raw hex codes.',
+    ],
+    ownership: 'The application computes metric aggregations, delta formatting, and meaning mapped to each semantic tone.',
+    propsList: [
+      { name: 'value / label', type: 'ReactNode / ReactNode', description: 'Primary metric value (tabular numerals) and concise title below it.' },
+      { name: 'description', type: 'ReactNode', description: 'Optional secondary timeframe or context caption.' },
+      { name: 'tone', type: "'brand' | 'info' | 'success' | 'warning' | 'danger' | 'neutral'", defaultValue: "'brand'", description: 'Left accent stripe color role.' },
+    ],
+  },
+  {
     route: 'components/workspace-structure',
     group: 'Layouts & Navigation',
     title: 'PageHeader, Sections & FactList',
-    subtitle: 'PageHeader, WorkspaceSection, WorkspaceStack, SectionNavigation, FactList, and Tabs.',
-    keywords: 'PageHeader WorkspaceSection WorkspaceStack SectionNavigation FactList TabList Tab',
+    subtitle: 'PageHeader, collapsible WorkspaceSection, governed Accordion, WorkspaceStack, SectionNavigation, FactList, and Tabs.',
+    keywords: 'PageHeader WorkspaceSection collapsible Accordion WorkspaceStack SectionNavigation FactList TabList Tab',
     subpath: '',
-    symbols: ['PageHeader', 'WorkspaceSection', 'WorkspaceStack', 'SectionNavigation', 'FactList', 'TabList', 'Tab'],
+    symbols: ['PageHeader', 'WorkspaceSection', 'Accordion', 'AccordionItem', 'AccordionHeader', 'AccordionPanel', 'WorkspaceStack', 'SectionNavigation', 'FactList', 'TabList', 'Tab'],
     Demo: WorkspaceStructureDemo,
     code: `<WorkspaceStack>
   <PageHeader title="Drive Assembly" titleAdornment={<Badge appearance="tint" color="success">Released</Badge>} />
   <SectionNavigation aria-label="Sections" items={sections} sticky />
-  <WorkspaceSection title="Attributes" count={4}>
-    <FactList facts={[{ label: 'Owner', value: 'A. Lin' }]} />
+  <WorkspaceSection collapsible defaultExpanded title="Notes" count={2}>
+    <Accordion collapsible defaultOpenItems={['spec']}>
+      <AccordionItem value="spec">
+        <AccordionHeader>Secondary tolerance notes</AccordionHeader>
+        <AccordionPanel>Details inside section disclosure</AccordionPanel>
+      </AccordionItem>
+    </Accordion>
   </WorkspaceSection>
 </WorkspaceStack>`,
     dos: [
       'Use WorkspaceStack to enforce consistent 12px spacing between stacked WorkspaceSection modules.',
+      'Pass collapsible on WorkspaceSection when users collapse an entire module card while keeping its header actions and controls visible.',
+      'Use Fluent Accordion inside a module or multi-section form for nested optional disclosures; never hide required fields or critical validation errors by default.',
       'Place page status badges in PageHeader titleAdornment and section counts in WorkspaceSection count.',
-      'Use FactList for structured read-only key/value pairs and SectionNavigation (optionally sticky) for long single-record pages.',
     ],
     donts: [
       'Do not nest bordered cards or boxes inside a WorkspaceSection — maintain a single module border.',
+      'Do not hide mandatory inputs or blocking validation messages inside a default-collapsed disclosure.',
       'Do not use Tabs to represent sequential business approval stages.',
     ],
-    ownership: 'The application owns page headings, section counts/progress computation, and tab panel content.',
+    ownership: 'The application owns page headings, section counts/progress computation, collapse persistence if saved, and tab panel content.',
     propsList: [
       { name: 'title / titleAdornment / actions (PageHeader)', type: 'ReactNode', description: 'Single page h1, inline status adornment, and page-level action buttons.' },
+      { name: 'collapsible / expanded / defaultExpanded / onExpandedChange / toggleLabel (WorkspaceSection)', type: 'boolean / boolean / boolean / (open: boolean) => void / string', defaultValue: 'collapsible: false, defaultExpanded: true', description: 'Whole-section disclosure toggle while preserving actions and headerContent visibility.' },
       { name: 'count / headerContent / actions (WorkspaceSection)', type: 'number / ReactNode / ReactNode', description: 'Module heading, trailing CountBadge, inline title-row controls, and section actions.' },
+      { name: 'Accordion / AccordionItem / AccordionHeader / AccordionPanel', type: 'Fluent disclosure primitives', description: 'Governed collapsible panels for secondary details inside a workspace or form.' },
       { name: 'items / sticky / orientation (SectionNavigation)', type: "readonly SectionNavigationItem[] / boolean / 'horizontal' | 'vertical'", description: 'In-page anchor navigation with count/total and status icons.' },
       { name: 'facts / emptyValue (FactList)', type: 'readonly FactListItem[] / ReactNode', description: 'Responsive read-only metadata grid.' },
     ],
